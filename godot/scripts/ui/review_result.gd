@@ -60,6 +60,8 @@ func _build_ui() -> void:
 	ScreenBuilder.add_bottom_ad_reserve(self, true, AppAds.PLACEMENT_REVIEW_RESULT)
 	if has_meta("show_review_interstitial"):
 		call_deferred("_show_review_interstitial")
+	elif has_meta("show_completion_feedback"):
+		call_deferred("_show_completion_feedback")
 
 
 func _record_completion_once() -> void:
@@ -78,6 +80,8 @@ func _record_completion_once() -> void:
 	if play_review != null:
 		if play_review.record_completed_review():
 			set_meta("show_review_interstitial", true)
+		elif play_review.has_method("can_show_completion_feedback") and play_review.can_show_completion_feedback():
+			set_meta("show_completion_feedback", true)
 
 
 func _show_review_interstitial() -> void:
@@ -103,6 +107,7 @@ func _show_completion_feedback() -> void:
 	var play_review := get_node_or_null("/root/AppReview")
 	if play_review == null or not play_review.has_method("can_show_completion_feedback") or not play_review.can_show_completion_feedback():
 		return
+	_completion_feedback_triggered = true
 	play_review.mark_completion_feedback_shown()
 	var dialog := AcceptDialog.new()
 	dialog.theme = theme

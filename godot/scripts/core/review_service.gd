@@ -5,6 +5,7 @@ const PLAY_STORE_APP_URI := "market://details?id=com.appsimple.DetectorBilleteFa
 const PLAY_STORE_LISTING_URL := "https://play.google.com/store/apps/details?id=com.appsimple.DetectorBilleteFalso2"
 const PROMPT_COOLDOWN_DAYS := 1
 const FEEDBACK_PROMPT_COOLDOWN_DAYS := 14
+const FEEDBACK_REVIEW_TRIGGER := 2
 const INTERSTITIAL_REVIEW_INTERVAL := 3
 const MANUAL_REVIEW_MIN_VISIBLE_MSEC := 1200
 const MANUAL_REVIEW_TIMEOUT_SECONDS := 12.0
@@ -21,6 +22,7 @@ var _manual_review_started_msec := 0
 var _manual_review_request_id := 0
 var _review_day := ""
 var _daily_completed_reviews := 0
+var _completed_reviews := 0
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func record_successful_use() -> void:
 func record_completed_review() -> bool:
 	# The visible result screen offers the user an optional Play Store feedback action.
 	_usage_count += 1
+	_completed_reviews += 1
 	_roll_daily_review_count()
 	_daily_completed_reviews += 1
 	_save_state()
@@ -45,6 +48,8 @@ func record_completed_review() -> bool:
 
 
 func can_show_completion_feedback() -> bool:
+	if _completed_reviews != FEEDBACK_REVIEW_TRIGGER:
+		return false
 	var now := int(Time.get_unix_time_from_system())
 	return _last_feedback_prompt_unix <= 0 or now - _last_feedback_prompt_unix >= FEEDBACK_PROMPT_COOLDOWN_DAYS * 86400
 
@@ -171,6 +176,7 @@ func _load_state() -> void:
 	_manual_review_requested = bool(config.get_value("review", "manual_review_requested", false))
 	_review_day = str(config.get_value("review", "review_day", ""))
 	_daily_completed_reviews = int(config.get_value("review", "daily_completed_reviews", 0))
+	_completed_reviews = int(config.get_value("review", "completed_reviews", 0))
 	_roll_daily_review_count()
 
 
@@ -184,6 +190,7 @@ func _save_state() -> void:
 	config.set_value("review", "manual_review_requested", _manual_review_requested)
 	config.set_value("review", "review_day", _review_day)
 	config.set_value("review", "daily_completed_reviews", _daily_completed_reviews)
+	config.set_value("review", "completed_reviews", _completed_reviews)
 	config.save(STATE_PATH)
 
 

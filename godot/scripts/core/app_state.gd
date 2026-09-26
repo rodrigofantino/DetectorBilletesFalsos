@@ -3,7 +3,7 @@ extends Node
 const DATA_PATH := "res://data/currencyinfo.json"
 const UI_LOCALIZATIONS_PATH := "res://data/ui_localizations.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const APP_VERSION := "V.2.046"
+const APP_VERSION := "V.2.108"
 const FALLBACK_LOCALE := "en"
 const SUPPORTED_LOCALES := ["en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant"]
 const LOCALE_DISPLAY_NAMES := {
@@ -1412,7 +1412,11 @@ func humanize_key(key: String) -> String:
 
 
 func _compare_country_labels(a: String, b: String) -> bool:
-	return get_country_label(a) < get_country_label(b)
+	var a_label := get_country_label(a).strip_edges().to_lower()
+	var b_label := get_country_label(b).strip_edges().to_lower()
+	if a_label == b_label:
+		return a.strip_edges().to_lower() < b.strip_edges().to_lower()
+	return a_label < b_label
 
 
 func _apply_locale() -> void:
