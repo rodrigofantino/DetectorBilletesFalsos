@@ -3,7 +3,7 @@ extends Node
 const DATA_PATH := "res://data/currencyinfo.json"
 const UI_LOCALIZATIONS_PATH := "res://data/ui_localizations.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const APP_VERSION := "V.2.108"
+const APP_VERSION := "V.2.109"
 const FALLBACK_LOCALE := "en"
 const SUPPORTED_LOCALES := ["en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant"]
 const LOCALE_DISPLAY_NAMES := {
@@ -58,6 +58,7 @@ const UI_TEXTS := {
 		"menu_currency": "Currency info",
 		"menu_about": "About",
 		"menu_remove_ads": "Remove ads",
+		"remove_ads_offer_body": "Enjoy it without ads. One-time purchase.",
 		"menu_exit": "Exit",
 		"ads_removed": "Ads are already removed for this Google Play account.",
 		"purchase_unavailable": "Purchases are unavailable until Google Play connects.",
@@ -164,6 +165,7 @@ const UI_TEXTS := {
 		"menu_currency": "Información de moneda",
 		"menu_about": "Acerca de",
 		"menu_remove_ads": "Quitar anuncios",
+		"remove_ads_offer_body": "Podés disfrutarla sin anuncios. Pago único.",
 		"menu_exit": "Salir",
 		"ads_removed": "Los anuncios ya están desactivados para esta cuenta de Google Play.",
 		"purchase_unavailable": "Las compras no están disponibles hasta conectar Google Play.",
@@ -270,6 +272,7 @@ const UI_TEXTS := {
 		"menu_currency": "Informações da moeda",
 		"menu_about": "Sobre",
 		"menu_remove_ads": "Remover anúncios",
+		"remove_ads_offer_body": "Aproveite o app sem anúncios. Compra única.",
 		"menu_exit": "Sair",
 		"ads_removed": "Os anúncios já estão removidos para esta conta do Google Play.",
 		"purchase_unavailable": "As compras não estão disponíveis até o Google Play se conectar.",
@@ -376,6 +379,7 @@ const UI_TEXTS := {
 		"menu_currency": "货币信息",
 		"menu_about": "关于",
 		"menu_remove_ads": "移除广告",
+		"remove_ads_offer_body": "尽情享受无广告的应用体验。一次性购买。",
 		"menu_exit": "退出",
 		"ads_removed": "此 Google Play 帐户已移除广告。",
 		"purchase_unavailable": "Google Play 连接前无法购买。",

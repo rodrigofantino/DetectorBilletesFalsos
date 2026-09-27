@@ -1,3 +1,4 @@
+V.2.109_Added one-time ad removal offer, updated review timing, and refreshed CFA banknote sources
 V.2.108_Sorted visible country lists and restored the rating prompt after two completed guided reviews
 V.2.107_Fixed Variant inference in touch scroll calculations
 V.2.106_Hardened Android runtime texture import preparation

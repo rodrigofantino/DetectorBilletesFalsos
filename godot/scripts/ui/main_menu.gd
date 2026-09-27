@@ -25,6 +25,8 @@ const BASE_VIEWPORT := Vector2(1080.0, 1920.0)
 	%CurrencyButton, %AboutButton, %RemoveAdsButton, %AnalyticsButton, %ExitButton
 ]
 @onready var _button_rows: Array[Container] = [%ToolsGrid, %ExploreGrid, %SettingsGrid]
+var _purchase_started := false
+var _remove_ads_offer_tracked := false
 
 
 func _ready() -> void:
@@ -67,6 +69,7 @@ func _configure_static_ui() -> void:
 	%CurrencyButton.pressed.connect(_open_countries)
 	%AboutButton.pressed.connect(_show_about)
 	%RemoveAdsButton.pressed.connect(_purchase_remove_ads)
+	_build_remove_ads_button()
 	_analytics_button.pressed.connect(_toggle_analytics)
 	%ExitButton.pressed.connect(_exit_app)
 	for button in _action_buttons:
@@ -79,6 +82,32 @@ func _configure_static_ui() -> void:
 	if purchases != null:
 		purchases.entitlement_changed.connect(_on_entitlement_changed)
 		purchases.purchase_message.connect(_on_purchase_message)
+		purchases.purchase_flow_finished.connect(_on_purchase_flow_finished)
+		purchases.product_details_changed.connect(_refresh_remove_ads_button)
+	_refresh_remove_ads_button()
+
+
+func _build_remove_ads_button() -> void:
+	%RemoveAdsButton.reparent(_layout_root)
+	_layout_root.move_child(%RemoveAdsButton, _library_button.get_index())
+	%RemoveAdsButton.set_meta("menu_variant", "primary")
+	%RemoveAdsButton.set_meta("menu_size", "compact")
+	%SettingsGrid.columns = 1
+
+
+func _refresh_remove_ads_button() -> void:
+	var purchases := get_node_or_null("/root/AppPurchases")
+	var owned: bool = purchases != null and purchases.is_ads_removed()
+	var is_android := OS.has_feature("android") or OS.has_feature("Android")
+	var is_editor_preview := OS.has_feature("editor")
+	%RemoveAdsButton.visible = purchases != null and (is_android or is_editor_preview) and not owned
+	if owned or purchases == null or not (is_android or is_editor_preview):
+		return
+	var price: String = purchases.get_remove_ads_price()
+	%RemoveAdsButton.text = AppState.t("menu_remove_ads") if price.is_empty() else "%s (%s)" % [AppState.t("menu_remove_ads"), price]
+	if is_android and not _remove_ads_offer_tracked:
+		_remove_ads_offer_tracked = true
+		AnalyticsService.track("remove_ads_offer_viewed", {"placement": "main_menu"})
 
 func _apply_responsive_layout() -> void:
 	var viewport: Viewport = get_viewport()
@@ -132,7 +161,6 @@ func _apply_responsive_layout() -> void:
 			font_size = int(round(40.0 * ui_scale))
 		button.custom_minimum_size = Vector2(0, height)
 		button.add_theme_font_size_override("font_size", font_size)
-
 	_layout_root.add_theme_constant_override("separation", int(round(18.0 * ui_scale)))
 	for row in _button_rows:
 		row.add_theme_constant_override("h_separation", int(round(14.0 * ui_scale)))
@@ -320,15 +348,25 @@ func _toggle_analytics() -> void:
 func _purchase_remove_ads() -> void:
 	var purchases := get_node_or_null("/root/AppPurchases")
 	if purchases != null:
+		_purchase_started = true
+		AnalyticsService.track("remove_ads_offer_tapped", {"placement": "main_menu"})
 		purchases.purchase_remove_ads()
 
 
 func _on_entitlement_changed(_ads_removed: bool) -> void:
+	_refresh_remove_ads_button()
 	_apply_responsive_layout()
 
 
 func _on_purchase_message(message_key: String) -> void:
+	if not _purchase_started:
+		return
+	_purchase_started = false
 	_show_dialog(AppState.t("menu_remove_ads"), AppState.t(message_key))
+
+
+func _on_purchase_flow_finished() -> void:
+	_purchase_started = false
 
 
 func _show_dialog(title_text: String, body_text: String) -> void:

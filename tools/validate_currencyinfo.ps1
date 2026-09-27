@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $expectedRecordCount = 334
-$expectedLegacyHash = "38a609d5514c612a4dedcfd822207ef395ca3e2c5bc915cbc19c6f776eb35b62"
+$expectedLegacyHash = "5c6850ace71c7eb9aceadeada5d40e7a79bb92fa2289cab62f4dc8366a022818"
 $supportedLocales = @("en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant")
 $allowedMethods = @("touch", "backlight", "tilt", "visual", "uv")
 $allowedSides = @("front", "back", "both")

@@ -10,6 +10,9 @@ const ALLOWED_EVENTS := {
 	"guide_step_answered": ["method"],
 	"guide_completed": ["guide_kind"],
 	"favorite_toggled": ["enabled"],
+	"remove_ads_offer_viewed": ["placement"],
+	"remove_ads_offer_tapped": ["placement"],
+	"remove_ads_purchase_result": ["status"],
 }
 
 const ALLOWED_SCREENS := {

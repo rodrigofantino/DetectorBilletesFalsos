@@ -4,6 +4,7 @@ signal banner_attached
 signal banner_hidden
 signal banner_loaded
 signal banner_failed(error: String)
+signal interstitial_finished
 
 const ADMOB_BANNER_UNIT_ID := "ca-app-pub-4703386652643425/9145624203"
 const ADMOB_TEST_BANNER_UNIT_ID := "ca-app-pub-3940256099942544/6300978111"
@@ -33,6 +34,7 @@ var _interstitial_ad: InterstitialAd
 var _interstitial_load_callback: InterstitialAdLoadCallback
 var _interstitial_content_callback: FullScreenContentCallback
 var _interstitial_show_requested := false
+var _interstitial_completion_pending := false
 var _initialized := false
 var _initializing := false
 var _banner_loaded := false
@@ -115,7 +117,9 @@ func show_review_result_banner() -> void:
 
 
 func show_interstitial() -> void:
+	_interstitial_completion_pending = true
 	if _ads_removed() or not _is_android():
+		_finish_interstitial()
 		return
 	_interstitial_show_requested = true
 	_initialize_admob_once()
@@ -153,6 +157,9 @@ func _initialize_admob_once() -> void:
 	if not Engine.has_singleton("PoingGodotAdMob"):
 		_log_failure("singleton missing: PoingGodotAdMob. Check Android export plugins.")
 		banner_failed.emit("PoingGodotAdMob singleton missing")
+		if _interstitial_show_requested:
+			_interstitial_show_requested = false
+			_finish_interstitial()
 		return
 	_initializing = true
 	var init_listener := OnInitializationCompleteListener.new()
@@ -259,6 +266,7 @@ func _load_interstitial() -> void:
 	if not Engine.has_singleton("PoingGodotAdMobInterstitialAd"):
 		_interstitial_show_requested = false
 		_log_failure("interstitial singleton missing: PoingGodotAdMobInterstitialAd")
+		_finish_interstitial()
 		return
 	var unit_id := ADMOB_TEST_INTERSTITIAL_UNIT_ID if OS.is_debug_build() else ADMOB_INTERSTITIAL_UNIT_ID
 	InterstitialAdLoader.new().load(unit_id, AdRequest.new(), _interstitial_load_callback)
@@ -274,16 +282,26 @@ func _on_interstitial_loaded(ad: InterstitialAd) -> void:
 func _on_interstitial_failed_to_load(error: LoadAdError) -> void:
 	_interstitial_show_requested = false
 	_log_failure("interstitial failed to load: %s" % error.message)
+	_finish_interstitial()
 
 
 func _on_interstitial_dismissed() -> void:
 	_destroy_interstitial()
+	_finish_interstitial()
 
 
 func _on_interstitial_failed_to_show(error: AdError) -> void:
 	_interstitial_show_requested = false
 	_log_failure("interstitial failed to show: %s" % error.message)
 	_destroy_interstitial()
+	_finish_interstitial()
+
+
+func _finish_interstitial() -> void:
+	if not _interstitial_completion_pending:
+		return
+	_interstitial_completion_pending = false
+	interstitial_finished.emit()
 
 
 func _destroy_interstitial() -> void:

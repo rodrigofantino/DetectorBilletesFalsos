@@ -4,9 +4,8 @@ const STATE_PATH := "user://review_state.cfg"
 const PLAY_STORE_APP_URI := "market://details?id=com.appsimple.DetectorBilleteFalso2"
 const PLAY_STORE_LISTING_URL := "https://play.google.com/store/apps/details?id=com.appsimple.DetectorBilleteFalso2"
 const PROMPT_COOLDOWN_DAYS := 1
-const FEEDBACK_PROMPT_COOLDOWN_DAYS := 14
-const FEEDBACK_REVIEW_TRIGGER := 2
-const INTERSTITIAL_REVIEW_INTERVAL := 3
+const FEEDBACK_REVIEW_TRIGGER := 1
+const INTERSTITIAL_REVIEW_INTERVAL := 2
 const MANUAL_REVIEW_MIN_VISIBLE_MSEC := 1200
 const MANUAL_REVIEW_TIMEOUT_SECONDS := 12.0
 
@@ -48,10 +47,9 @@ func record_completed_review() -> bool:
 
 
 func can_show_completion_feedback() -> bool:
-	if _completed_reviews != FEEDBACK_REVIEW_TRIGGER:
+	if _completed_reviews < FEEDBACK_REVIEW_TRIGGER or _last_feedback_prompt_unix > 0:
 		return false
-	var now := int(Time.get_unix_time_from_system())
-	return _last_feedback_prompt_unix <= 0 or now - _last_feedback_prompt_unix >= FEEDBACK_PROMPT_COOLDOWN_DAYS * 86400
+	return true
 
 
 func mark_completion_feedback_shown() -> void:
