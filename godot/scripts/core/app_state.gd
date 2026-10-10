@@ -2,8 +2,9 @@ extends Node
 
 const DATA_PATH := "res://data/currencyinfo.json"
 const UI_LOCALIZATIONS_PATH := "res://data/ui_localizations.json"
+const COUNTRY_CURRENCY_USAGE_PATH := "res://data/country_currency_usage.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const APP_VERSION := "V.2.109"
+const APP_VERSION := "V.2.110"
 const FALLBACK_LOCALE := "en"
 const SUPPORTED_LOCALES := ["en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant"]
 const LOCALE_DISPLAY_NAMES := {
@@ -36,7 +37,7 @@ const UI_TEXTS := {
 		"currency_info_title": "Currency info",
 		"country_prefix": "Country: %s",
 		"no_notes_found": "No notes found for this country.",
-		"open_official_source": "Open official source",
+		"open_official_source": "View reference source",
 		"security_features": "Security features",
 		"open_note_viewer": "Open note viewer",
 		"show_banknote": "Show banknote",
@@ -143,7 +144,7 @@ const UI_TEXTS := {
 		"currency_info_title": "Información de moneda",
 		"country_prefix": "País: %s",
 		"no_notes_found": "No se encontraron billetes para este país.",
-		"open_official_source": "Abrir fuente oficial",
+		"open_official_source": "Consultar fuente",
 		"security_features": "Medidas de seguridad",
 		"open_note_viewer": "Abrir visor de billete",
 		"show_banknote": "Mostrar billete",
@@ -250,7 +251,7 @@ const UI_TEXTS := {
 		"currency_info_title": "Informações da moeda",
 		"country_prefix": "País: %s",
 		"no_notes_found": "Nenhuma cédula encontrada para este país.",
-		"open_official_source": "Abrir fonte oficial",
+		"open_official_source": "Consultar fonte",
 		"security_features": "Recursos de segurança",
 		"open_note_viewer": "Abrir visualizador da nota",
 		"show_banknote": "Mostrar cédula",
@@ -357,7 +358,7 @@ const UI_TEXTS := {
 		"currency_info_title": "货币信息",
 		"country_prefix": "国家：%s",
 		"no_notes_found": "该国家没有可用纸币。",
-		"open_official_source": "打开官方来源",
+		"open_official_source": "查看参考来源",
 		"security_features": "防伪特征",
 		"open_note_viewer": "打开纸币查看器",
 		"show_banknote": "显示纸币",
@@ -998,6 +999,18 @@ const COUNTRY_ACCENT_COLORS := {
 	"Mongolia": Color("#d71920")
 }
 
+# BEAC issues the same XAF banknotes for all six CEMAC members.
+# Keep one canonical catalog record per denomination and stable note IDs.
+const CEMAC_COUNTRIES := ["Cameroon", "Central African Republic", "Republic of the Congo", "Gabon", "Equatorial Guinea", "Chad"]
+const CEMAC_COUNTRY_LABELS := {
+	"en": ["Cameroon", "Central African Republic", "Republic of the Congo", "Gabon", "Equatorial Guinea", "Chad"],
+	"es": ["Camerún", "República Centroafricana", "República del Congo", "Gabón", "Guinea Ecuatorial", "Chad"],
+	"pt": ["Camarões", "República Centro-Africana", "República do Congo", "Gabão", "Guiné Equatorial", "Chade"],
+	"zh": ["喀麦隆", "中非共和国", "刚果共和国", "加蓬", "赤道几内亚", "乍得"],
+	"zh_hant": ["喀麥隆", "中非共和國", "剛果共和國", "加彭", "赤道幾內亞", "查德"],
+	"fr": ["Cameroun", "République centrafricaine", "République du Congo", "Gabon", "Guinée équatoriale", "Tchad"]
+}
+
 var currency_entries: Array[Dictionary] = []
 var selected_country: String = ""
 var selected_note_index: int = 0
@@ -1006,11 +1019,14 @@ var tool_screen_holds: int = 0
 var current_locale: String = ""
 var locale_override: String = ""
 var external_ui_localizations: Dictionary = {}
+var country_currency_usage: Dictionary = {}
+var _country_currency_usage_loaded := false
 var _currency_data_loaded := false
 
 
 func _ready() -> void:
 	load_ui_localizations()
+	load_country_currency_usage()
 	load_user_settings()
 	_apply_locale()
 
@@ -1125,6 +1141,42 @@ func load_ui_localizations() -> void:
 		push_warning("UI localization data is not a dictionary.")
 
 
+func load_country_currency_usage() -> void:
+	if _country_currency_usage_loaded:
+		return
+	_country_currency_usage_loaded = true
+	if not FileAccess.file_exists(COUNTRY_CURRENCY_USAGE_PATH):
+		push_warning("Country currency usage data not found: %s" % COUNTRY_CURRENCY_USAGE_PATH)
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(COUNTRY_CURRENCY_USAGE_PATH))
+	if parsed is Dictionary and (parsed as Dictionary).get("schema_version", 0) == 1:
+		var countries: Variant = (parsed as Dictionary).get("countries", {})
+		if countries is Dictionary:
+			country_currency_usage = countries as Dictionary
+			return
+	push_warning("Country currency usage data has an invalid schema.")
+
+
+func _get_shared_country_currencies(country: String) -> Array:
+	load_country_currency_usage()
+	if CEMAC_COUNTRIES.has(country):
+		return ["xaf"]
+	var usage: Variant = country_currency_usage.get(country, {})
+	if usage is Dictionary:
+		var currencies: Variant = (usage as Dictionary).get("currencies", [])
+		if currencies is Array:
+			return currencies as Array
+	return []
+
+
+func get_country_currency_usage_text(country: String) -> String:
+	load_country_currency_usage()
+	var usage: Variant = country_currency_usage.get(country, {})
+	if usage is Dictionary:
+		return _get_localized_map_text((usage as Dictionary).get("description_texts", {}), "")
+	return ""
+
+
 func _get_localized_ui_map(section: String, built_in: Dictionary) -> Dictionary:
 	var external_section: Variant = external_ui_localizations.get(section, {})
 	if external_section is Dictionary:
@@ -1183,11 +1235,22 @@ func ensure_currency_data_loaded() -> void:
 
 func get_countries() -> Array[String]:
 	ensure_currency_data_loaded()
+	load_country_currency_usage()
 	var seen: Dictionary = {}
+	var available_currencies: Dictionary = {}
 	for entry in currency_entries:
+		available_currencies[str(entry.get("currency", ""))] = true
 		var country := str(entry.get("country", "")).strip_edges()
 		if not country.is_empty():
 			seen[country] = true
+		if str(entry.get("currency", "")) == "xaf":
+			for member in CEMAC_COUNTRIES:
+				seen[member] = true
+	for country in country_currency_usage:
+		for currency in _get_shared_country_currencies(str(country)):
+			if available_currencies.has(str(currency)):
+				seen[country] = true
+				break
 
 	var countries: Array[String] = []
 	for key in seen.keys():
@@ -1197,7 +1260,18 @@ func get_countries() -> Array[String]:
 
 
 func get_country_label(country: String) -> String:
+	load_country_currency_usage()
+	var usage: Variant = country_currency_usage.get(country, {})
+	if usage is Dictionary:
+		var name := _get_localized_map_text((usage as Dictionary).get("name_texts", {}), "")
+		if not name.is_empty():
+			return name
 	var locale_map := _get_localized_ui_map("country_labels", COUNTRY_LABELS)
+	if CEMAC_COUNTRIES.has(country):
+		if locale_map.has(country):
+			return str(locale_map[country])
+		var labels: Array = CEMAC_COUNTRY_LABELS.get(current_locale, CEMAC_COUNTRY_LABELS[FALLBACK_LOCALE])
+		return str(labels[CEMAC_COUNTRIES.find(country)])
 	return str(locale_map.get(country, COUNTRY_LABELS[FALLBACK_LOCALE].get(country, humanize_key(country))))
 
 
@@ -1218,6 +1292,16 @@ func get_selected_notes() -> Array[Dictionary]:
 func get_notes_for_country(country: String) -> Array[Dictionary]:
 	ensure_currency_data_loaded()
 	var notes: Array[Dictionary] = []
+	var shared_currencies := _get_shared_country_currencies(country)
+	if not shared_currencies.is_empty():
+		# Preserve the configured currency order for countries using several currencies.
+		for currency in shared_currencies:
+			for entry in currency_entries:
+				if str(entry.get("currency", "")) == str(currency):
+					var shared_note := entry.duplicate()
+					shared_note["country"] = country
+					notes.append(shared_note)
+		return notes
 	for entry in currency_entries:
 		if str(entry.get("country", "")) == country:
 			notes.append(entry)
@@ -1252,7 +1336,9 @@ func select_note_by_id(note_id: String) -> bool:
 	var note := find_note_by_id(note_id)
 	if note.is_empty():
 		return false
-	set_selected_country(str(note.get("country", "")))
+	# Retain the country chosen in setup when selecting a shared issuer's note.
+	if not _get_shared_country_currencies(selected_country).has(str(note.get("currency", ""))):
+		set_selected_country(str(note.get("country", "")))
 	var notes := get_selected_notes()
 	for index in notes.size():
 		if get_note_id(notes[index]) == note_id:
@@ -1326,7 +1412,10 @@ func set_selected_note_index(index: int) -> void:
 
 
 func get_note_title(note: Dictionary) -> String:
-	var country := get_country_label(str(note.get("country", "")))
+	var country_key := str(note.get("country", ""))
+	if _get_shared_country_currencies(selected_country).has(str(note.get("currency", ""))):
+		country_key = selected_country
+	var country := get_country_label(country_key)
 	var denomination := str(note.get("denomination", ""))
 	var currency := get_currency_label(str(note.get("currency", "")))
 	return t("note_title_format") % [country, denomination, currency]

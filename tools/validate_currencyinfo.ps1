@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$expectedRecordCount = 334
-$expectedLegacyHash = "5c6850ace71c7eb9aceadeada5d40e7a79bb92fa2289cab62f4dc8366a022818"
+$expectedRecordCount = 358
+$expectedLegacyHash = "3283c38e64905db8bdb11c6503fde1be32ddb4528e9a36dc2a27fdb7df9a2af6"
 $supportedLocales = @("en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant")
 $allowedMethods = @("touch", "backlight", "tilt", "visual", "uv")
 $allowedSides = @("front", "back", "both")

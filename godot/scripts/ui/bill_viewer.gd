@@ -3,6 +3,7 @@ extends Control
 var _title_label: Label
 var _denomination_label: Label
 var _currency_label: Label
+var _currency_usage_label: Label
 var _summary_label: Label
 var _watermark_label: Label
 var _source_label: Label
@@ -66,6 +67,7 @@ func _build_ui() -> void:
 
 	var back := Button.new()
 	back.text = AppState.t("back")
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.pressed.connect(func() -> void:
 		get_tree().change_scene_to_file("res://scenes/CurrencyInfo.tscn")
 	)
@@ -74,17 +76,20 @@ func _build_ui() -> void:
 
 	var prev := Button.new()
 	prev.text = AppState.t("previous")
+	prev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prev.pressed.connect(_select_previous)
 	_nav_buttons.append(prev)
 	bar.add_child(prev)
 
 	var next := Button.new()
 	next.text = AppState.t("next")
+	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next.pressed.connect(_select_next)
 	_nav_buttons.append(next)
 	bar.add_child(next)
 
 	_title_label = Label.new()
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("font_size", 38)
 	_root.add_child(_title_label)
@@ -107,13 +112,20 @@ func _build_ui() -> void:
 	_preview_box.add_child(_artwork_holder)
 
 	_denomination_label = Label.new()
+	_denomination_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_denomination_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_denomination_label.add_theme_font_size_override("font_size", 46)
 	_preview_box.add_child(_denomination_label)
 
 	_currency_label = Label.new()
+	_currency_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_currency_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_preview_box.add_child(_currency_label)
+
+	_currency_usage_label = Label.new()
+	_currency_usage_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_currency_usage_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_box.add_child(_currency_usage_label)
 
 	_summary_label = Label.new()
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -126,6 +138,7 @@ func _build_ui() -> void:
 	_preview_box.add_child(_watermark_label)
 
 	_source_label = Label.new()
+	_source_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_source_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_source_label.modulate = Color(0.75, 0.85, 1.0)
 	_preview_box.add_child(_source_label)
@@ -186,6 +199,8 @@ func _apply_layout() -> void:
 	_title_label.add_theme_font_size_override("font_size", title_size)
 	_denomination_label.add_theme_font_size_override("font_size", denomination_size)
 	_currency_label.add_theme_font_size_override("font_size", currency_size)
+	_currency_usage_label.add_theme_font_size_override("font_size", _body_font_size)
+	_currency_usage_label.horizontal_alignment = align
 	_summary_label.add_theme_font_size_override("font_size", _body_font_size)
 	_watermark_label.add_theme_font_size_override("font_size", _body_font_size)
 	_source_label.add_theme_font_size_override("font_size", _body_font_size)
@@ -217,6 +232,7 @@ func _refresh() -> void:
 		_title_label.text = AppState.t("no_note_selected")
 		_denomination_label.text = ""
 		_currency_label.text = ""
+		_currency_usage_label.visible = false
 		_summary_label.text = ""
 		_watermark_label.text = ""
 		_source_label.text = ""
@@ -228,6 +244,8 @@ func _refresh() -> void:
 	_title_label.text = AppState.get_note_title(note)
 	_denomination_label.text = AppState.get_note_badge(note)
 	_currency_label.text = AppState.t("country_prefix") % AppState.get_country_label(str(note.get("country", "")))
+	_currency_usage_label.text = AppState.get_country_currency_usage_text(str(note.get("country", "")))
+	_currency_usage_label.visible = not _currency_usage_label.text.is_empty()
 	_summary_label.text = AppState.get_note_summary(note)
 	_watermark_label.text = AppState.t("watermark_prefix") % AppState.get_note_watermark(note)
 

@@ -61,6 +61,14 @@ func _build_ui() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", int(round(22.0 * ui_scale)))
 	scroll.add_child(list)
+	var usage_text := AppState.get_country_currency_usage_text(AppState.selected_country)
+	if not usage_text.is_empty():
+		var usage := Label.new()
+		usage.text = usage_text
+		usage.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		usage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		usage.add_theme_font_size_override("font_size", body_font)
+		list.add_child(usage)
 
 	var notes := AppState.get_selected_notes()
 	if notes.is_empty():

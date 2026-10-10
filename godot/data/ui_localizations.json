@@ -13,7 +13,7 @@
                                 "currency_info_title":  "Maelezo ya sarafu",
                                 "country_prefix":  "Nchi: %s",
                                 "no_notes_found":  "Hakuna madokezo yaliyopatikana ya nchi hii.",
-                                "open_official_source":  "Fungua chanzo rasmi",
+                                "open_official_source":  "Tazama chanzo cha marejeleo",
                                 "security_features":  "Vipengele vya usalama",
                                 "open_note_viewer":  "Fungua kitazamaji dokezo",
                                 "show_banknote":  "Onyesha noti",
@@ -120,7 +120,7 @@
                                 "currency_info_title":  "Para birimi bilgisi",
                                 "country_prefix":  "Ülke: %s",
                                 "no_notes_found":  "Bu ülke için not bulunamadı.",
-                                "open_official_source":  "Resmi kaynağı aç",
+                                "open_official_source":  "Referans kaynağını görüntüle",
                                 "security_features":  "Güvenlik özellikleri",
                                 "open_note_viewer":  "Not görüntüleyiciyi aç",
                                 "show_banknote":  "Banknot göster",
@@ -227,7 +227,7 @@
                                  "currency_info_title":  "Impormasyon ng pera",
                                  "country_prefix":  "Bansa: %s",
                                  "no_notes_found":  "Walang nakitang tala para sa bansang ito.",
-                                 "open_official_source":  "Buksan ang opisyal na mapagkukunan",
+                                 "open_official_source":  "Tingnan ang reference source",
                                  "security_features":  "Mga tampok ng seguridad",
                                  "open_note_viewer":  "Buksan ang viewer ng tala",
                                  "show_banknote":  "Ipakita ang banknote",
@@ -334,7 +334,7 @@
                                 "currency_info_title":  "Informacje o walucie",
                                 "country_prefix":  "Kraj: %s",
                                 "no_notes_found":  "Nie znaleziono żadnych notatek dla tego kraju.",
-                                "open_official_source":  "Otwórz oficjalne źródło",
+                                "open_official_source":  "Zobacz źródło odniesienia",
                                 "security_features":  "Funkcje bezpieczeństwa",
                                 "open_note_viewer":  "Otwórz przeglądarkę notatek",
                                 "show_banknote":  "Pokaż banknot",
@@ -441,7 +441,7 @@
                                 "currency_info_title":  "ព័ត៌មានរូបិយប័ណ្ណ",
                                 "country_prefix":  "ប្រទេស៖ %s",
                                 "no_notes_found":  "រកមិនឃើញចំណាំសម្រាប់ប្រទេសនេះទេ។",
-                                "open_official_source":  "បើកប្រភពផ្លូវការ",
+                                "open_official_source":  "មើលប្រភពឯកសារយោង",
                                 "security_features":  "លក្ខណៈពិសេសសុវត្ថិភាព",
                                 "open_note_viewer":  "បើកកម្មវិធីមើលចំណាំ",
                                 "show_banknote":  "បង្ហាញក្រដាសប្រាក់",
@@ -548,7 +548,7 @@
                                 "currency_info_title":  "Informacija apie valiutą",
                                 "country_prefix":  "Šalis: %s",
                                 "no_notes_found":  "Nerasta jokių pastabų šiai šaliai.",
-                                "open_official_source":  "Atviras oficialus šaltinis",
+                                "open_official_source":  "Žiūrėti informacijos šaltinį",
                                 "security_features":  "Apsaugos funkcijos",
                                 "open_note_viewer":  "Atidaryti užrašų peržiūros priemonę",
                                 "show_banknote":  "Rodyti banknotą",
@@ -655,7 +655,7 @@
                                 "currency_info_title":  "मुद्रा जानकारी",
                                 "country_prefix":  "देश: %s",
                                 "no_notes_found":  "यो देशको लागि कुनै टिपोट फेला परेन।",
-                                "open_official_source":  "आधिकारिक स्रोत खोल्नुहोस्",
+                                "open_official_source":  "सन्दर्भ स्रोत हेर्नुहोस्",
                                 "security_features":  "सुरक्षा सुविधाहरू",
                                 "open_note_viewer":  "नोट दर्शक खोल्नुहोस्",
                                 "show_banknote":  "बैंकनोट देखाउनुहोस्",
@@ -762,7 +762,7 @@
                                 "currency_info_title":  "Valyuta ma\u0027lumotlari",
                                 "country_prefix":  "Mamlakat: %s",
                                 "no_notes_found":  "Bu mamlakat uchun qaydlar topilmadi.",
-                                "open_official_source":  "Ochiq rasmiy manba",
+                                "open_official_source":  "Malumot manbasini ko'rish",
                                 "security_features":  "Xavfsizlik xususiyatlari",
                                 "open_note_viewer":  "Eslatmani ko\u0027rish dasturini oching",
                                 "show_banknote":  "Banknotni ko\u0027rsatish",
@@ -869,7 +869,7 @@
                                 "currency_info_title":  "اطلاعات ارز",
                                 "country_prefix":  "کشور: %s",
                                 "no_notes_found":  "هیچ یادداشتی برای این کشور یافت نشد.",
-                                "open_official_source":  "منبع رسمی باز",
+                                "open_official_source":  "مشاهده منبع مرجع",
                                 "security_features":  "ویژگی های امنیتی",
                                 "open_note_viewer":  "نمایشگر یادداشت را باز کنید",
                                 "show_banknote":  "نمایش اسکناس",
@@ -976,7 +976,7 @@
                                 "currency_info_title":  "Valyuta məlumatı",
                                 "country_prefix":  "Ölkə: %s",
                                 "no_notes_found":  "Bu ölkə üçün qeyd tapılmadı.",
-                                "open_official_source":  "Açıq rəsmi mənbə",
+                                "open_official_source":  "İstinad mənbəyinə baxın",
                                 "security_features":  "Təhlükəsizlik xüsusiyyətləri",
                                 "open_note_viewer":  "Qeyd görüntüləyicisini açın",
                                 "show_banknote":  "Əskinas göstərin",
@@ -1083,7 +1083,7 @@
                                 "currency_info_title":  "Informácie o mene",
                                 "country_prefix":  "Krajina: %s",
                                 "no_notes_found":  "Pre túto krajinu sa nenašli žiadne poznámky.",
-                                "open_official_source":  "Otvorte oficiálny zdroj",
+                                "open_official_source":  "Zobraziť referenčný zdroj",
                                 "security_features":  "Bezpečnostné prvky",
                                 "open_note_viewer":  "Otvorte prehliadač poznámok",
                                 "show_banknote":  "Ukáž bankovku",
@@ -1190,7 +1190,7 @@
                                 "currency_info_title":  "货币信息",
                                 "country_prefix":  "国家：%s",
                                 "no_notes_found":  "该国家没有可用纸币。",
-                                "open_official_source":  "打开官方来源",
+                                "open_official_source":  "查看参考来源",
                                 "security_features":  "防伪特征",
                                 "open_note_viewer":  "打开纸币查看器",
                                 "show_banknote":  "显示纸币",
@@ -1297,7 +1297,7 @@
                                      "currency_info_title":  "貨幣訊息",
                                      "country_prefix":  "國家：%s",
                                      "no_notes_found":  "沒有找到該國的註釋。",
-                                     "open_official_source":  "開放官方源碼",
+                                     "open_official_source":  "查看參考來源",
                                      "security_features":  "安全特性",
                                      "open_note_viewer":  "打開筆記檢視器",
                                      "show_banknote":  "顯示鈔票",
@@ -1404,7 +1404,7 @@
                                 "currency_info_title":  "Informazioni sulla valuta",
                                 "country_prefix":  "Paese: %s",
                                 "no_notes_found":  "Nessuna nota trovata per questo paese.",
-                                "open_official_source":  "Fonte ufficiale aperta",
+                                "open_official_source":  "Visualizza la fonte di riferimento",
                                 "security_features":  "Funzionalità di sicurezza",
                                 "open_note_viewer":  "Apri il visualizzatore di note",
                                 "show_banknote":  "Mostra banconota",
@@ -1511,7 +1511,7 @@
                                 "currency_info_title":  "Informācija par valūtu",
                                 "country_prefix":  "Valsts: %s",
                                 "no_notes_found":  "Šai valstij nav atrasta neviena piezīme.",
-                                "open_official_source":  "Atvērts oficiālais avots",
+                                "open_official_source":  "Skatīt atsauces avotu",
                                 "security_features":  "Drošības līdzekļi",
                                 "open_note_viewer":  "Atvērt piezīmju skatītāju",
                                 "show_banknote":  "Parādiet banknoti",
@@ -1618,7 +1618,7 @@
                                 "currency_info_title":  "Währungsinformationen",
                                 "country_prefix":  "Land: %s",
                                 "no_notes_found":  "Für dieses Land wurden keine Notizen gefunden.",
-                                "open_official_source":  "Offene offizielle Quelle",
+                                "open_official_source":  "Referenzquelle anzeigen",
                                 "security_features":  "Sicherheitsfunktionen",
                                 "open_note_viewer":  "Öffnen Sie den Notiz-Viewer",
                                 "show_banknote":  "Banknote anzeigen",
@@ -1725,7 +1725,7 @@
                                 "currency_info_title":  "Informacije o valuti",
                                 "country_prefix":  "Država: %s",
                                 "no_notes_found":  "Nisu pronađene bilješke za ovu zemlju.",
-                                "open_official_source":  "Otvoren zvanični izvor",
+                                "open_official_source":  "Pogledajte referentni izvor",
                                 "security_features":  "Sigurnosne karakteristike",
                                 "open_note_viewer":  "Otvorite preglednik bilješki",
                                 "show_banknote":  "Pokaži novčanicu",
@@ -1832,7 +1832,7 @@
                                 "currency_info_title":  "통화 정보",
                                 "country_prefix":  "국가: %s",
                                 "no_notes_found":  "이 국가에 대한 메모가 없습니다.",
-                                "open_official_source":  "공식 소스 공개",
+                                "open_official_source":  "참조 소스 보기",
                                 "security_features":  "보안 기능",
                                 "open_note_viewer":  "노트 뷰어 열기",
                                 "show_banknote":  "지폐 보여주기",
@@ -1939,7 +1939,7 @@
                                 "currency_info_title":  "Valutainformation",
                                 "country_prefix":  "Land: %s",
                                 "no_notes_found":  "Inga anteckningar hittades för detta land.",
-                                "open_official_source":  "Öppna officiell källa",
+                                "open_official_source":  "Se referenskälla",
                                 "security_features":  "Säkerhetsfunktioner",
                                 "open_note_viewer":  "Öppna anteckningsvisaren",
                                 "show_banknote":  "Visa sedel",
@@ -2046,7 +2046,7 @@
                                 "currency_info_title":  "Información de moneda",
                                 "country_prefix":  "País: %s",
                                 "no_notes_found":  "No se encontraron billetes para este país.",
-                                "open_official_source":  "Abrir fuente oficial",
+                                "open_official_source":  "Ver fuente de referencia",
                                 "security_features":  "Medidas de seguridad",
                                 "open_note_viewer":  "Abrir visor de billete",
                                 "show_banknote":  "Mostrar billete",
@@ -2153,7 +2153,7 @@
                                 "currency_info_title":  "মুদ্রার তথ্য",
                                 "country_prefix":  "দেশ: %s",
                                 "no_notes_found":  "এই দেশের জন্য কোন নোট পাওয়া যায়নি.",
-                                "open_official_source":  "ওপেন অফিশিয়াল সোর্স",
+                                "open_official_source":  "রেফারেন্স উৎস দেখুন",
                                 "security_features":  "নিরাপত্তা বৈশিষ্ট্য",
                                 "open_note_viewer":  "নোট ভিউয়ার খুলুন",
                                 "show_banknote":  "ব্যাঙ্কনোট দেখান",
@@ -2260,7 +2260,7 @@
                                 "currency_info_title":  "معلومات العملة",
                                 "country_prefix":  "البلد: %s",
                                 "no_notes_found":  "لم يتم العثور على ملاحظات لهذا البلد.",
-                                "open_official_source":  "فتح المصدر الرسمي",
+                                "open_official_source":  "عرض المصدر المرجعي",
                                 "security_features":  "ميزات الأمان",
                                 "open_note_viewer":  "فتح عارض الملاحظات",
                                 "show_banknote":  "عرض الأوراق النقدية",
@@ -2367,7 +2367,7 @@
                                 "currency_info_title":  "Thông tin tiền tệ",
                                 "country_prefix":  "Quốc gia: %s",
                                 "no_notes_found":  "Không tìm thấy ghi chú nào cho quốc gia này.",
-                                "open_official_source":  "Mở nguồn chính thức",
+                                "open_official_source":  "Xem nguồn tham khảo",
                                 "security_features":  "Tính năng bảo mật",
                                 "open_note_viewer":  "Mở trình xem ghi chú",
                                 "show_banknote":  "Hiển thị tiền giấy",
@@ -2474,7 +2474,7 @@
                                 "currency_info_title":  "Информация о валюте",
                                 "country_prefix":  "Страна: %s",
                                 "no_notes_found":  "Для этой страны заметок не найдено.",
-                                "open_official_source":  "Открытый официальный источник",
+                                "open_official_source":  "Посмотреть справочный источник",
                                 "security_features":  "Функции безопасности",
                                 "open_note_viewer":  "Открыть просмотрщик заметок",
                                 "show_banknote":  "Показать банкноту",
@@ -2581,7 +2581,7 @@
                                 "currency_info_title":  "Informações da moeda",
                                 "country_prefix":  "País: %s",
                                 "no_notes_found":  "Nenhuma cédula encontrada para este país.",
-                                "open_official_source":  "Abrir fonte oficial",
+                                "open_official_source":  "Ver fonte de referência",
                                 "security_features":  "Recursos de segurança",
                                 "open_note_viewer":  "Abrir visualizador da nota",
                                 "show_banknote":  "Mostrar cédula",
@@ -2688,7 +2688,7 @@
                                 "currency_info_title":  "මුදල් තොරතුරු",
                                 "country_prefix":  "රට: %s",
                                 "no_notes_found":  "මේ රට සඳහා සටහන් හමු නොවීය.",
-                                "open_official_source":  "විවෘත නිල මූලාශ්රය",
+                                "open_official_source":  "යොමු මූලාශ්‍රය බලන්න",
                                 "security_features":  "ආරක්ෂක විශේෂාංග",
                                 "open_note_viewer":  "සටහන් නරඹන්නා විවෘත කරන්න",
                                 "show_banknote":  "මුදල් නෝට්ටුව පෙන්වන්න",
@@ -2795,7 +2795,7 @@
                                 "currency_info_title":  "通貨情報",
                                 "country_prefix":  "国: %s",
                                 "no_notes_found":  "この国に関するメモは見つかりませんでした。",
-                                "open_official_source":  "公式ソースをオープンする",
+                                "open_official_source":  "参照ソースを表示",
                                 "security_features":  "セキュリティ機能",
                                 "open_note_viewer":  "ノートビューアを開く",
                                 "show_banknote":  "紙幣を見せる",
@@ -2902,7 +2902,7 @@
                                 "currency_info_title":  "ಕರೆನ್ಸಿ ಮಾಹಿತಿ",
                                 "country_prefix":  "ದೇಶ: %s",
                                 "no_notes_found":  "ಈ ದೇಶಕ್ಕೆ ಯಾವುದೇ ಟಿಪ್ಪಣಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
-                                "open_official_source":  "ಅಧಿಕೃತ ಮೂಲವನ್ನು ತೆರೆಯಿರಿ",
+                                "open_official_source":  "ಉಲ್ಲೇಖದ ಮೂಲವನ್ನು ವೀಕ್ಷಿಸಿ",
                                 "security_features":  "ಭದ್ರತಾ ವೈಶಿಷ್ಟ್ಯಗಳು",
                                 "open_note_viewer":  "ಟಿಪ್ಪಣಿ ವೀಕ್ಷಕವನ್ನು ತೆರೆಯಿರಿ",
                                 "show_banknote":  "ನೋಟು ತೋರಿಸಿ",
@@ -3009,7 +3009,7 @@
                                 "currency_info_title":  "Informace o měně",
                                 "country_prefix":  "Země: %s",
                                 "no_notes_found":  "Pro tuto zemi nebyly nalezeny žádné poznámky.",
-                                "open_official_source":  "Otevřete oficiální zdroj",
+                                "open_official_source":  "Zobrazit zdroj reference",
                                 "security_features":  "Bezpečnostní prvky",
                                 "open_note_viewer":  "Otevřete prohlížeč poznámek",
                                 "show_banknote":  "Ukaž bankovku",
@@ -3116,7 +3116,7 @@
                                 "currency_info_title":  "Informacije o valuti",
                                 "country_prefix":  "Država: %s",
                                 "no_notes_found":  "Nisu pronađene bilješke za ovu zemlju.",
-                                "open_official_source":  "Otvoren službeni izvor",
+                                "open_official_source":  "Pogledajte referentni izvor",
                                 "security_features":  "Sigurnosne značajke",
                                 "open_note_viewer":  "Otvorite preglednik bilješki",
                                 "show_banknote":  "Pokaži novčanicu",
@@ -3223,7 +3223,7 @@
                                 "currency_info_title":  "Valuta info",
                                 "country_prefix":  "Land: %s",
                                 "no_notes_found":  "Ingen noter fundet for dette land.",
-                                "open_official_source":  "Åben officiel kilde",
+                                "open_official_source":  "Se referencekilde",
                                 "security_features":  "Sikkerhedsfunktioner",
                                 "open_note_viewer":  "Åbn notefremviser",
                                 "show_banknote":  "Vis seddel",
@@ -3330,7 +3330,7 @@
                                 "currency_info_title":  "Πληροφορίες για το νόμισμα",
                                 "country_prefix":  "Χώρα: %s",
                                 "no_notes_found":  "Δεν βρέθηκαν σημειώσεις για αυτήν τη χώρα.",
-                                "open_official_source":  "Ανοιχτή επίσημη πηγή",
+                                "open_official_source":  "Δείτε την πηγή αναφοράς",
                                 "security_features":  "Χαρακτηριστικά ασφαλείας",
                                 "open_note_viewer":  "Ανοίξτε το πρόγραμμα προβολής σημειώσεων",
                                 "show_banknote":  "Εμφάνιση τραπεζογραμματίου",
@@ -3437,7 +3437,7 @@
                                 "currency_info_title":  "நாணயத் தகவல்",
                                 "country_prefix":  "நாடு: %s",
                                 "no_notes_found":  "இந்த நாட்டிற்கான குறிப்புகள் எதுவும் இல்லை.",
-                                "open_official_source":  "அதிகாரப்பூர்வ மூலத்தைத் திறக்கவும்",
+                                "open_official_source":  "குறிப்பு மூலத்தைப் பார்க்கவும்",
                                 "security_features":  "பாதுகாப்பு அம்சங்கள்",
                                 "open_note_viewer":  "குறிப்பு பார்வையாளரைத் திறக்கவும்",
                                 "show_banknote":  "ரூபாய் நோட்டைக் காட்டு",
@@ -3544,7 +3544,7 @@
                                 "currency_info_title":  "ข้อมูลสกุลเงิน",
                                 "country_prefix":  "ประเทศ: %s",
                                 "no_notes_found":  "ไม่พบบันทึกย่อสำหรับประเทศนี้",
-                                "open_official_source":  "เปิดแหล่งที่มาอย่างเป็นทางการ",
+                                "open_official_source":  "ดูแหล่งอ้างอิง",
                                 "security_features":  "คุณสมบัติด้านความปลอดภัย",
                                 "open_note_viewer":  "เปิดโปรแกรมดูบันทึกย่อ",
                                 "show_banknote":  "โชว์ธนบัตร",
@@ -3651,7 +3651,7 @@
                                 "currency_info_title":  "Informații valutare",
                                 "country_prefix":  "Țara: %s",
                                 "no_notes_found":  "Nu s-au găsit note pentru această țară.",
-                                "open_official_source":  "Deschide sursa oficială",
+                                "open_official_source":  "Vizualizați sursa de referință",
                                 "security_features":  "Caracteristici de securitate",
                                 "open_note_viewer":  "Deschideți vizualizatorul de note",
                                 "show_banknote":  "Arată bancnota",
@@ -3758,7 +3758,7 @@
                                 "currency_info_title":  "Informations sur la devise",
                                 "country_prefix":  "Pays : %s",
                                 "no_notes_found":  "Aucune note trouvée pour ce pays.",
-                                "open_official_source":  "Source officielle ouverte",
+                                "open_official_source":  "Afficher la source de référence",
                                 "security_features":  "Fonctionnalités de sécurité",
                                 "open_note_viewer":  "Ouvrir la visionneuse de notes",
                                 "show_banknote":  "Afficher le billet de banque",
@@ -3865,7 +3865,7 @@
                                 "currency_info_title":  "Pénznem információ",
                                 "country_prefix":  "Ország: %s",
                                 "no_notes_found":  "Nem találhatók jegyzetek ehhez az országhoz.",
-                                "open_official_source":  "Nyílt hivatalos forrás",
+                                "open_official_source":  "Referenciaforrás megtekintése",
                                 "security_features":  "Biztonsági funkciók",
                                 "open_note_viewer":  "Jegyzetnézegető megnyitása",
                                 "show_banknote":  "Mutasd a bankjegyet",
@@ -3972,7 +3972,7 @@
                                 "currency_info_title":  "Informacioni i monedhës",
                                 "country_prefix":  "Vendi: %s",
                                 "no_notes_found":  "Nuk u gjetën shënime për këtë shtet.",
-                                "open_official_source":  "Burim i hapur zyrtar",
+                                "open_official_source":  "Shiko burimin e referencës",
                                 "security_features":  "Karakteristikat e sigurisë",
                                 "open_note_viewer":  "Hap shikuesin e shënimeve",
                                 "show_banknote":  "Trego kartëmonedhë",
@@ -4079,7 +4079,7 @@
                                 "currency_info_title":  "കറൻസി വിവരം",
                                 "country_prefix":  "രാജ്യം: %s",
                                 "no_notes_found":  "ഈ രാജ്യത്തിനായി കുറിപ്പുകളൊന്നും കണ്ടെത്തിയില്ല.",
-                                "open_official_source":  "ഔദ്യോഗിക ഉറവിടം തുറക്കുക",
+                                "open_official_source":  "റഫറൻസ് ഉറവിടം കാണുക",
                                 "security_features":  "സുരക്ഷാ സവിശേഷതകൾ",
                                 "open_note_viewer":  "നോട്ട് വ്യൂവർ തുറക്കുക",
                                 "show_banknote":  "ബാങ്ക് നോട്ട് കാണിക്കുക",
@@ -4186,7 +4186,7 @@
                                 "currency_info_title":  "ਮੁਦਰਾ ਜਾਣਕਾਰੀ",
                                 "country_prefix":  "ਦੇਸ਼: %s",
                                 "no_notes_found":  "ਇਸ ਦੇਸ਼ ਲਈ ਕੋਈ ਨੋਟ ਨਹੀਂ ਮਿਲੇ।",
-                                "open_official_source":  "ਅਧਿਕਾਰਤ ਸਰੋਤ ਖੋਲ੍ਹੋ",
+                                "open_official_source":  "ਹਵਾਲਾ ਸਰੋਤ ਵੇਖੋ",
                                 "security_features":  "ਸੁਰੱਖਿਆ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ",
                                 "open_note_viewer":  "ਨੋਟ ਦਰਸ਼ਕ ਖੋਲ੍ਹੋ",
                                 "show_banknote":  "ਬੈਂਕ ਨੋਟ ਦਿਖਾਓ",
@@ -4293,7 +4293,7 @@
                                 "currency_info_title":  "Informasi mata uang",
                                 "country_prefix":  "Negara: %s",
                                 "no_notes_found":  "Tidak ada catatan yang ditemukan untuk negara ini.",
-                                "open_official_source":  "Buka sumber resmi",
+                                "open_official_source":  "Lihat sumber referensi",
                                 "security_features":  "Fitur keamanan",
                                 "open_note_viewer":  "Buka penampil catatan",
                                 "show_banknote":  "Tunjukkan uang kertas",
@@ -4400,7 +4400,7 @@
                                 "currency_info_title":  "Інфармацыя аб валюце",
                                 "country_prefix":  "Краіна: %s",
                                 "no_notes_found":  "Нататак для гэтай краіны не знойдзена.",
-                                "open_official_source":  "Адкрыты афіцыйны крыніца",
+                                "open_official_source":  "Паглядзець даведачную крыніцу",
                                 "security_features":  "Функцыі бяспекі",
                                 "open_note_viewer":  "Адкрыць праграму прагляду нататак",
                                 "show_banknote":  "Паказаць банкноту",
@@ -4507,7 +4507,7 @@
                                 "currency_info_title":  "కరెన్సీ సమాచారం",
                                 "country_prefix":  "దేశం: %s",
                                 "no_notes_found":  "ఈ దేశం కోసం గమనికలు ఏవీ కనుగొనబడలేదు.",
-                                "open_official_source":  "అధికారిక మూలాన్ని తెరవండి",
+                                "open_official_source":  "సూచన మూలాన్ని వీక్షించండి",
                                 "security_features":  "భద్రతా లక్షణాలు",
                                 "open_note_viewer":  "నోట్ వ్యూయర్‌ని తెరవండి",
                                 "show_banknote":  "నోటును చూపించు",
@@ -4614,7 +4614,7 @@
                                 "currency_info_title":  "Valuuttatiedot",
                                 "country_prefix":  "Maa: %s",
                                 "no_notes_found":  "Tästä maasta ei löytynyt muistiinpanoja.",
-                                "open_official_source":  "Avoin virallinen lähdekoodi",
+                                "open_official_source":  "Katso viitelähde",
                                 "security_features":  "Suojausominaisuudet",
                                 "open_note_viewer":  "Avaa muistiinpanojen katseluohjelma",
                                 "show_banknote":  "Näytä seteli",
@@ -4721,7 +4721,7 @@
                                 "currency_info_title":  "کرنسی کی معلومات",
                                 "country_prefix":  "ملک: %s",
                                 "no_notes_found":  "اس ملک کے لیے کوئی نوٹس نہیں ملے۔",
-                                "open_official_source":  "آفیشل سورس کھولیں۔",
+                                "open_official_source":  "حوالہ ماخذ دیکھیں",
                                 "security_features":  "حفاظتی خصوصیات",
                                 "open_note_viewer":  "نوٹ ویور کھولیں۔",
                                 "show_banknote":  "بینک نوٹ دکھائیں۔",
@@ -4828,7 +4828,7 @@
                                 "currency_info_title":  "मुद्रा की जानकारी",
                                 "country_prefix":  "देश: %s",
                                 "no_notes_found":  "इस देश के लिए कोई नोट नहीं मिला.",
-                                "open_official_source":  "आधिकारिक स्रोत खोलें",
+                                "open_official_source":  "संदर्भ स्रोत देखें",
                                 "security_features":  "सुरक्षा सुविधाएँ",
                                 "open_note_viewer":  "नोट व्यूअर खोलें",
                                 "show_banknote":  "बैंकनोट दिखाओ",
@@ -4935,7 +4935,7 @@
                                 "currency_info_title":  "מידע על מטבע",
                                 "country_prefix":  "מדינה: %s",
                                 "no_notes_found":  "לא נמצאו הערות למדינה זו.",
-                                "open_official_source":  "פתח מקור רשמי",
+                                "open_official_source":  "צפה במקור הפניה",
                                 "security_features":  "תכונות אבטחה",
                                 "open_note_viewer":  "פתח את מציג ההערות",
                                 "show_banknote":  "הצג שטר כסף",
@@ -5042,7 +5042,7 @@
                                 "currency_info_title":  "Maklumat mata wang",
                                 "country_prefix":  "Negara: %s",
                                 "no_notes_found":  "Tiada nota ditemui untuk negara ini.",
-                                "open_official_source":  "Sumber rasmi terbuka",
+                                "open_official_source":  "Lihat sumber rujukan",
                                 "security_features":  "Ciri keselamatan",
                                 "open_note_viewer":  "Buka pemapar nota",
                                 "show_banknote":  "Tunjukkan wang kertas",
@@ -5149,7 +5149,7 @@
                                 "currency_info_title":  "चलन माहिती",
                                 "country_prefix":  "देश: %s",
                                 "no_notes_found":  "या देशासाठी कोणत्याही नोट्स आढळल्या नाहीत.",
-                                "open_official_source":  "अधिकृत स्रोत उघडा",
+                                "open_official_source":  "संदर्भ स्रोत पहा",
                                 "security_features":  "सुरक्षा वैशिष्ट्ये",
                                 "open_note_viewer":  "टीप दर्शक उघडा",
                                 "show_banknote":  "बँक नोट दाखवा",
@@ -5256,7 +5256,7 @@
                                 "currency_info_title":  "Enfòmasyon sou lajan",
                                 "country_prefix":  "Peyi: %s",
                                 "no_notes_found":  "Pa jwenn okenn nòt pou peyi sa a.",
-                                "open_official_source":  "Louvri sous ofisyèl",
+                                "open_official_source":  "Gade sous referans",
                                 "security_features":  "Karakteristik sekirite",
                                 "open_note_viewer":  "Louvri visualiseur nòt",
                                 "show_banknote":  "Montre biye",
@@ -5363,7 +5363,7 @@
                                 "currency_info_title":  "Валютын мэдээлэл",
                                 "country_prefix":  "Улс: %s",
                                 "no_notes_found":  "Энэ улсын тэмдэглэл олдсонгүй.",
-                                "open_official_source":  "Нээлттэй албан ёсны эх сурвалж",
+                                "open_official_source":  "Лавлах эх сурвалжийг харах",
                                 "security_features":  "Аюулгүй байдлын онцлог",
                                 "open_note_viewer":  "Тэмдэглэл харагчийг нээх",
                                 "show_banknote":  "Мөнгөн тэмдэгт харуулах",
@@ -5470,7 +5470,7 @@
                                 "currency_info_title":  "Informasjon om valuta",
                                 "country_prefix":  "Land: %s",
                                 "no_notes_found":  "Finner ingen notater for dette landet.",
-                                "open_official_source":  "Åpne offisiell kilde",
+                                "open_official_source":  "Se referansekilde",
                                 "security_features":  "Sikkerhetsfunksjoner",
                                 "open_note_viewer":  "Åpne notatvisning",
                                 "show_banknote":  "Vis seddel",
@@ -5577,7 +5577,7 @@
                                 "currency_info_title":  "ચલણ માહિતી",
                                 "country_prefix":  "દેશ: %s",
                                 "no_notes_found":  "આ દેશ માટે કોઈ નોંધ મળી નથી.",
-                                "open_official_source":  "સત્તાવાર સ્ત્રોત ખોલો",
+                                "open_official_source":  "સંદર્ભ સ્ત્રોત જુઓ",
                                 "security_features":  "સુરક્ષા સુવિધાઓ",
                                 "open_note_viewer":  "નોંધ દર્શક ખોલો",
                                 "show_banknote":  "બૅન્કનોટ બતાવો",
@@ -5684,7 +5684,7 @@
                                 "currency_info_title":  "Informacije o valuti",
                                 "country_prefix":  "Država: %s",
                                 "no_notes_found":  "Za to državo ni bilo mogoče najti nobenih opomb.",
-                                "open_official_source":  "Odprti uradni vir",
+                                "open_official_source":  "Ogled referenčnega vira",
                                 "security_features":  "Varnostne funkcije",
                                 "open_note_viewer":  "Odpri pregledovalnik zapiskov",
                                 "show_banknote":  "Pokaži bankovec",
@@ -5791,7 +5791,7 @@
                                 "currency_info_title":  "د اسعارو معلومات",
                                 "country_prefix":  "هیواد: %s",
                                 "no_notes_found":  "د دې هیواد لپاره هیڅ یادونه ونه موندل شوه.",
-                                "open_official_source":  "رسمي سرچینه خلاص کړئ",
+                                "open_official_source":  "د حوالې سرچینه وګورئ",
                                 "security_features":  "امنیتي ځانګړتیاوې",
                                 "open_note_viewer":  "د نوټ لیدونکي خلاص کړئ",
                                 "show_banknote":  "بانک نوټ وښایاست",
@@ -5898,7 +5898,7 @@
                                 "currency_info_title":  "Валюта ақпараты",
                                 "country_prefix":  "Ел: %s",
                                 "no_notes_found":  "Бұл ел үшін ескертпелер табылмады.",
-                                "open_official_source":  "Ашық ресми дереккөз",
+                                "open_official_source":  "Анықтама көзін қарау",
                                 "security_features":  "Қауіпсіздік мүмкіндіктері",
                                 "open_note_viewer":  "Жазбаны қарау құралын ашыңыз",
                                 "show_banknote":  "Банкнотты көрсету",
@@ -6005,7 +6005,7 @@
                                 "currency_info_title":  "ငွေကြေးအချက်အလက်",
                                 "country_prefix":  "နိုင်ငံ- %s",
                                 "no_notes_found":  "ဤနိုင်ငံအတွက် မှတ်စုမတွေ့ပါ။",
-                                "open_official_source":  "တရားဝင်အရင်းအမြစ်ကိုဖွင့်ပါ။",
+                                "open_official_source":  "ရည်ညွှန်းရင်းမြစ်ကို ကြည့်ပါ။",
                                 "security_features":  "လုံခြုံရေးအင်္ဂါရပ်များ",
                                 "open_note_viewer":  "မှတ်စုကြည့်ရှုသူကိုဖွင့်ပါ။",
                                 "show_banknote":  "ငွေစက္ကူပြပါ။",
@@ -6112,7 +6112,7 @@
                                 "currency_info_title":  "Інформація про валюту",
                                 "country_prefix":  "Країна: %s",
                                 "no_notes_found":  "Не знайдено приміток для цієї країни.",
-                                "open_official_source":  "Відкрите офіційне джерело",
+                                "open_official_source":  "Переглянути довідкове джерело",
                                 "security_features":  "Функції безпеки",
                                 "open_note_viewer":  "Відкрити засіб перегляду нотаток",
                                 "show_banknote":  "Покажіть банкноту",
@@ -6219,7 +6219,7 @@
                                 "currency_info_title":  "Информация за валутата",
                                 "country_prefix":  "Държава: %s",
                                 "no_notes_found":  "Няма намерени бележки за тази държава.",
-                                "open_official_source":  "Отворен официален източник",
+                                "open_official_source":  "Вижте референтния източник",
                                 "security_features":  "Функции за сигурност",
                                 "open_note_viewer":  "Отворете програмата за преглед на бележки",
                                 "show_banknote":  "Покажи банкнота",
@@ -6326,7 +6326,7 @@
                                 "currency_info_title":  "Информације о валути",
                                 "country_prefix":  "Држава: %с",
                                 "no_notes_found":  "Нису пронађене белешке за ову земљу.",
-                                "open_official_source":  "Отворени званични извор",
+                                "open_official_source":  "Погледајте референтни извор",
                                 "security_features":  "Сигурносне карактеристике",
                                 "open_note_viewer":  "Отворите прегледник белешки",
                                 "show_banknote":  "Покажите новчаницу",
@@ -6433,7 +6433,7 @@
                                 "currency_info_title":  "Valuta-informatie",
                                 "country_prefix":  "Land: %s",
                                 "no_notes_found":  "Geen notities gevonden voor dit land.",
-                                "open_official_source":  "Open officiële bron",
+                                "open_official_source":  "Bekijk referentiebron",
                                 "security_features":  "Beveiligingsfuncties",
                                 "open_note_viewer":  "Notitieviewer openen",
                                 "show_banknote":  "Bankbiljet tonen",
@@ -6587,7 +6587,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norway",
+"Sweden": "Uswidi",
+"Poland": "Poland",
+"Czech Republic": "Jamhuri ya Czech",
+"Romania": "Rumania",
+"North Macedonia": "Makedonia ya Kaskazini",
+"Madagascar": "Madagaska",
+"Malawi": "Malawi"
+},
                            "tr":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Kongo Demokratik Cumhuriyeti",
@@ -6645,7 +6654,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Moğolistan"
-                                  },
+                                  ,
+"Norway": "Norveç",
+"Sweden": "İsveç",
+"Poland": "Polonya",
+"Czech Republic": "Çek Cumhuriyeti",
+"Romania": "Romanya",
+"North Macedonia": "Kuzey Makedonya",
+"Madagascar": "Madagaskar",
+"Malawi": "Malavi"
+},
                            "fil":  {
                                        "Gabon":  "Gabon",
                                        "Democratic Republic of the Congo":  "Demokratikong Republika ng Congo",
@@ -6703,7 +6721,16 @@
                                        "Mauritius":  "Mauritius",
                                        "Moldova":  "Moldova",
                                        "Mongolia":  "Mongolia"
-                                   },
+                                   ,
+"Norway": "Norway",
+"Sweden": "Sweden",
+"Poland": "Poland",
+"Czech Republic": "Czech Republic",
+"Romania": "Romania",
+"North Macedonia": "Hilagang Macedonia",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "pl":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratyczna Republika Konga",
@@ -6761,7 +6788,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Mołdawia",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norwegia",
+"Sweden": "Szwecja",
+"Poland": "Polska",
+"Czech Republic": "Republika Czeska",
+"Romania": "Rumunia",
+"North Macedonia": "Macedonia Północna",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "km":  {
                                       "Gabon":  "ហ្គាបុង",
                                       "Democratic Republic of the Congo":  "សាធារណរដ្ឋប្រជាធិបតេយ្យកុងហ្គោ",
@@ -6819,7 +6855,16 @@
                                       "Mauritius":  "ម៉ូរីស",
                                       "Moldova":  "ម៉ុលដាវី",
                                       "Mongolia":  "ម៉ុងហ្គោលី"
-                                  },
+                                  ,
+"Norway": "ប្រទេសន័រវេស",
+"Sweden": "ស៊ុយអែត",
+"Poland": "ប៉ូឡូញ",
+"Czech Republic": "សាធារណរដ្ឋឆេក",
+"Romania": "រូម៉ានី",
+"North Macedonia": "ម៉ាសេដូនខាងជើង",
+"Madagascar": "ម៉ាដាហ្គាស្ការ",
+"Malawi": "ម៉ាឡាវី"
+},
                            "lt":  {
                                       "Gabon":  "Gabonas",
                                       "Democratic Republic of the Congo":  "Kongo Demokratinė Respublika",
@@ -6877,7 +6922,16 @@
                                       "Mauritius":  "Mauricijus",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolija"
-                                  },
+                                  ,
+"Norway": "Norvegija",
+"Sweden": "Švedija",
+"Poland": "Lenkija",
+"Czech Republic": "Čekijos Respublika",
+"Romania": "Rumunija",
+"North Macedonia": "Šiaurės Makedonija",
+"Madagascar": "Madagaskaras",
+"Malawi": "Malavis"
+},
                            "ne":  {
                                       "Gabon":  "ग्याबोन",
                                       "Democratic Republic of the Congo":  "प्रजातान्त्रिक गणतन्त्र कंगो",
@@ -6935,7 +6989,16 @@
                                       "Mauritius":  "मौरिसस",
                                       "Moldova":  "मोल्डोभा",
                                       "Mongolia":  "मङ्गोलिया"
-                                  },
+                                  ,
+"Norway": "नर्वे",
+"Sweden": "स्वीडेन",
+"Poland": "पोल्याण्ड",
+"Czech Republic": "चेक गणतन्त्र",
+"Romania": "रोमानिया",
+"North Macedonia": "उत्तरी म्यासेडोनिया",
+"Madagascar": "मेडागास्कर",
+"Malawi": "मलावी"
+},
                            "uz":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Kongo Demokratik Respublikasi",
@@ -6993,7 +7056,16 @@
                                       "Mauritius":  "Mavrikiy",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mo\u0027g\u0027uliston"
-                                  },
+                                  ,
+"Norway": "Norvegiya",
+"Sweden": "Shvetsiya",
+"Poland": "Polsha",
+"Czech Republic": "Chexiya Respublikasi",
+"Romania": "Ruminiya",
+"North Macedonia": "Shimoliy Makedoniya",
+"Madagascar": "Madagaskar",
+"Malawi": "Malavi"
+},
                            "fa":  {
                                       "Gabon":  "گابن",
                                       "Democratic Republic of the Congo":  "جمهوری دموکراتیک کنگو",
@@ -7051,7 +7123,16 @@
                                       "Mauritius":  "موریس",
                                       "Moldova":  "مولداوی",
                                       "Mongolia":  "مغولستان"
-                                  },
+                                  ,
+"Norway": "نروژ",
+"Sweden": "سوئد",
+"Poland": "لهستان",
+"Czech Republic": "جمهوری چک",
+"Romania": "رومانی",
+"North Macedonia": "مقدونیه شمالی",
+"Madagascar": "ماداگاسکار",
+"Malawi": "مالاوی"
+},
                            "az":  {
                                       "Gabon":  "Qabon",
                                       "Democratic Republic of the Congo":  "Konqo Demokratik Respublikası",
@@ -7109,7 +7190,16 @@
                                       "Mauritius":  "Mavrikiy",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Monqolustan"
-                                  },
+                                  ,
+"Norway": "Norveç",
+"Sweden": "İsveç",
+"Poland": "Polşa",
+"Czech Republic": "Çex Respublikası",
+"Romania": "Rumıniya",
+"North Macedonia": "Şimali Makedoniya",
+"Madagascar": "Madaqaskar",
+"Malawi": "Malavi"
+},
                            "sk":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Konžská demokratická republika",
@@ -7167,7 +7257,16 @@
                                       "Mauritius":  "Maurícius",
                                       "Moldova":  "Moldavsko",
                                       "Mongolia":  "Mongolsko"
-                                  },
+                                  ,
+"Norway": "Nórsko",
+"Sweden": "Švédsko",
+"Poland": "Poľsko",
+"Czech Republic": "Česká republika",
+"Romania": "Rumunsko",
+"North Macedonia": "Severné Macedónsko",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "zh":  {
                                       "Gabon":  "加蓬",
                                       "Democratic Republic of the Congo":  "刚果民主共和国",
@@ -7225,7 +7324,16 @@
                                       "Mauritius":  "毛里求斯",
                                       "Moldova":  "摩尔多瓦",
                                       "Mongolia":  "蒙古"
-                                  },
+                                  ,
+"Norway": "挪威",
+"Sweden": "瑞典",
+"Poland": "波兰",
+"Czech Republic": "捷克共和国",
+"Romania": "罗马尼亚",
+"North Macedonia": "北马其顿",
+"Madagascar": "马达加斯加",
+"Malawi": "马拉维"
+},
                            "zh_hant":  {
                                            "Gabon":  "加彭",
                                            "Democratic Republic of the Congo":  "剛果民主共和國",
@@ -7283,7 +7391,16 @@
                                            "Mauritius":  "模里西斯",
                                            "Moldova":  "摩爾多瓦",
                                            "Mongolia":  "蒙古"
-                                       },
+                                       ,
+"Norway": "挪威",
+"Sweden": "瑞典",
+"Poland": "波蘭",
+"Czech Republic": "捷克共和國",
+"Romania": "羅馬尼亞",
+"North Macedonia": "北馬其頓",
+"Madagascar": "馬達加斯加",
+"Malawi": "馬拉威"
+},
                            "it":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Repubblica Democratica del Congo",
@@ -7341,7 +7458,16 @@
                                       "Mauritius":  "Maurizio",
                                       "Moldova":  "Moldavia",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norvegia",
+"Sweden": "Svezia",
+"Poland": "Polonia",
+"Czech Republic": "Repubblica Ceca",
+"Romania": "Romania",
+"North Macedonia": "Macedonia del Nord",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "lv":  {
                                       "Gabon":  "Gabona",
                                       "Democratic Republic of the Congo":  "Kongo Demokrātiskā Republika",
@@ -7399,7 +7525,16 @@
                                       "Mauritius":  "Maurīcija",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolija"
-                                  },
+                                  ,
+"Norway": "Norvēģija",
+"Sweden": "Zviedrija",
+"Poland": "Polija",
+"Czech Republic": "Čehijas Republika",
+"Romania": "Rumānija",
+"North Macedonia": "Ziemeļmaķedonija",
+"Madagascar": "Madagaskara",
+"Malawi": "Malāvija"
+},
                            "de":  {
                                       "Gabon":  "Gabun",
                                       "Democratic Republic of the Congo":  "Demokratische Republik Kongo",
@@ -7457,7 +7592,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldawien",
                                       "Mongolia":  "Mongolei"
-                                  },
+                                  ,
+"Norway": "Norwegen",
+"Sweden": "Schweden",
+"Poland": "Polen",
+"Czech Republic": "Tschechische Republik",
+"Romania": "Rumänien",
+"North Macedonia": "Nordmazedonien",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "bs":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratska Republika Kongo",
@@ -7515,7 +7659,16 @@
                                       "Mauritius":  "Mauricijus",
                                       "Moldova":  "Moldavija",
                                       "Mongolia":  "Mongolija"
-                                  },
+                                  ,
+"Norway": "Norveška",
+"Sweden": "Švedska",
+"Poland": "Poljska",
+"Czech Republic": "Češka Republika",
+"Romania": "Rumunija",
+"North Macedonia": "Sjeverna Makedonija",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "ko":  {
                                       "Gabon":  "가봉",
                                       "Democratic Republic of the Congo":  "콩고민주공화국",
@@ -7573,7 +7726,16 @@
                                       "Mauritius":  "모리셔스",
                                       "Moldova":  "몰도바",
                                       "Mongolia":  "몽골"
-                                  },
+                                  ,
+"Norway": "노르웨이",
+"Sweden": "스웨덴",
+"Poland": "폴란드",
+"Czech Republic": "체코",
+"Romania": "루마니아",
+"North Macedonia": "북마케도니아",
+"Madagascar": "마다가스카르",
+"Malawi": "말라위"
+},
                            "sv":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratiska republiken Kongo",
@@ -7631,7 +7793,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldavien",
                                       "Mongolia":  "Mongoliet"
-                                  },
+                                  ,
+"Norway": "Norge",
+"Sweden": "Sverige",
+"Poland": "Polen",
+"Czech Republic": "Tjeckien",
+"Romania": "Rumänien",
+"North Macedonia": "Nordmakedonien",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "es":  {
                                       "Gabon":  "Gabón",
                                       "Democratic Republic of the Congo":  "República Democrática del Congo",
@@ -7689,7 +7860,16 @@
                                       "Mauritius":  "Mauricio",
                                       "Moldova":  "Moldavia",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Noruega",
+"Sweden": "Suecia",
+"Poland": "Polonia",
+"Czech Republic": "República Checa",
+"Romania": "Rumania",
+"North Macedonia": "Macedonia del Norte",
+"Madagascar": "Madagascar",
+"Malawi": "Malaui"
+},
                            "bn":  {
                                       "Gabon":  "গ্যাবন",
                                       "Democratic Republic of the Congo":  "কঙ্গো গণতান্ত্রিক প্রজাতন্ত্র",
@@ -7747,7 +7927,16 @@
                                       "Mauritius":  "মরিশাস",
                                       "Moldova":  "মলদোভা",
                                       "Mongolia":  "মঙ্গোলিয়া"
-                                  },
+                                  ,
+"Norway": "নরওয়ে",
+"Sweden": "সুইডেন",
+"Poland": "পোল্যান্ড",
+"Czech Republic": "চেক প্রজাতন্ত্র",
+"Romania": "রোমানিয়া",
+"North Macedonia": "উত্তর মেসিডোনিয়া",
+"Madagascar": "মাদাগাস্কার",
+"Malawi": "মালাউই"
+},
                            "ar":  {
                                       "Gabon":  "الجابون",
                                       "Democratic Republic of the Congo":  "جمهورية الكونغو الديمقراطية",
@@ -7805,7 +7994,16 @@
                                       "Mauritius":  "موريشيوس",
                                       "Moldova":  "مولدوفا",
                                       "Mongolia":  "منغوليا"
-                                  },
+                                  ,
+"Norway": "النرويج",
+"Sweden": "السويد",
+"Poland": "بولندا",
+"Czech Republic": "جمهورية التشيك",
+"Romania": "رومانيا",
+"North Macedonia": "مقدونيا الشمالية",
+"Madagascar": "مدغشقر",
+"Malawi": "ملاوي"
+},
                            "vi":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Cộng hòa Dân chủ Congo",
@@ -7863,7 +8061,16 @@
                                       "Mauritius":  "Mô-ri-xơ",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mông Cổ"
-                                  },
+                                  ,
+"Norway": "Na Uy",
+"Sweden": "Thụy Điển",
+"Poland": "Ba Lan",
+"Czech Republic": "Cộng hòa Séc",
+"Romania": "Rumani",
+"North Macedonia": "Bắc Macedonia",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "ru":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Демократическая Республика Конго",
@@ -7921,7 +8128,16 @@
                                       "Mauritius":  "Маврикий",
                                       "Moldova":  "Молдова",
                                       "Mongolia":  "Монголия"
-                                  },
+                                  ,
+"Norway": "Норвегия",
+"Sweden": "Швеция",
+"Poland": "Польша",
+"Czech Republic": "Чехия",
+"Romania": "Румыния",
+"North Macedonia": "Северная Македония",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малави"
+},
                            "pt":  {
                                       "Gabon":  "Gabão",
                                       "Democratic Republic of the Congo":  "República Democrática do Congo",
@@ -7979,7 +8195,16 @@
                                       "Mauritius":  "Maurício",
                                       "Moldova":  "Moldávia",
                                       "Mongolia":  "Mongólia"
-                                  },
+                                  ,
+"Norway": "Noruega",
+"Sweden": "Suécia",
+"Poland": "Polônia",
+"Czech Republic": "República Tcheca",
+"Romania": "Romênia",
+"North Macedonia": "Macedônia do Norte",
+"Madagascar": "Madagáscar",
+"Malawi": "Maláui"
+},
                            "si":  {
                                       "Gabon":  "ගැබොන්",
                                       "Democratic Republic of the Congo":  "කොංගෝ ප්‍රජාතන්ත්‍රවාදී ජනරජය",
@@ -8037,7 +8262,16 @@
                                       "Mauritius":  "මොරිෂස්",
                                       "Moldova":  "මෝල්ඩෝවා",
                                       "Mongolia":  "මොංගෝලියාව"
-                                  },
+                                  ,
+"Norway": "නෝර්වේ",
+"Sweden": "ස්වීඩනය",
+"Poland": "පෝලන්තය",
+"Czech Republic": "චෙක් ජනරජය",
+"Romania": "රුමේනියාව",
+"North Macedonia": "උතුරු මැසිඩෝනියාව",
+"Madagascar": "මැඩගස්කරය",
+"Malawi": "මලාවි"
+},
                            "ja":  {
                                       "Gabon":  "ガボン",
                                       "Democratic Republic of the Congo":  "コンゴ民主共和国",
@@ -8095,7 +8329,16 @@
                                       "Mauritius":  "モーリシャス",
                                       "Moldova":  "モルドバ",
                                       "Mongolia":  "モンゴル"
-                                  },
+                                  ,
+"Norway": "ノルウェー",
+"Sweden": "スウェーデン",
+"Poland": "ポーランド",
+"Czech Republic": "チェコ共和国",
+"Romania": "ルーマニア",
+"North Macedonia": "北マケドニア",
+"Madagascar": "マダガスカル",
+"Malawi": "マラウイ"
+},
                            "kn":  {
                                       "Gabon":  "ಗ್ಯಾಬೊನ್",
                                       "Democratic Republic of the Congo":  "ಕಾಂಗೋ ಪ್ರಜಾಸತ್ತಾತ್ಮಕ ಗಣರಾಜ್ಯ",
@@ -8153,7 +8396,16 @@
                                       "Mauritius":  "ಮಾರಿಷಸ್",
                                       "Moldova":  "ಮೊಲ್ಡೊವಾ",
                                       "Mongolia":  "ಮಂಗೋಲಿಯಾ"
-                                  },
+                                  ,
+"Norway": "ನಾರ್ವೆ",
+"Sweden": "ಸ್ವೀಡನ್",
+"Poland": "ಪೋಲೆಂಡ್",
+"Czech Republic": "ಜೆಕ್ ರಿಪಬ್ಲಿಕ್",
+"Romania": "ರೊಮೇನಿಯಾ",
+"North Macedonia": "ಉತ್ತರ ಮ್ಯಾಸಿಡೋನಿಯಾ",
+"Madagascar": "ಮಡಗಾಸ್ಕರ್",
+"Malawi": "ಮಲಾವಿ"
+},
                            "cs":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratická republika Kongo",
@@ -8211,7 +8463,16 @@
                                       "Mauritius":  "Mauricius",
                                       "Moldova":  "Moldavsko",
                                       "Mongolia":  "Mongolsko"
-                                  },
+                                  ,
+"Norway": "Norsko",
+"Sweden": "Švédsko",
+"Poland": "Polsko",
+"Czech Republic": "Česká republika",
+"Romania": "Rumunsko",
+"North Macedonia": "Severní Makedonie",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "hr":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratska Republika Kongo",
@@ -8269,7 +8530,16 @@
                                       "Mauritius":  "Mauricijus",
                                       "Moldova":  "Moldavija",
                                       "Mongolia":  "Mongolija"
-                                  },
+                                  ,
+"Norway": "Norveška",
+"Sweden": "Švedska",
+"Poland": "Poljska",
+"Czech Republic": "Češka Republika",
+"Romania": "Rumunjska",
+"North Macedonia": "Sjeverna Makedonija",
+"Madagascar": "Madagaskar",
+"Malawi": "Malavi"
+},
                            "da":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Den Demokratiske Republik Congo",
@@ -8327,7 +8597,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongoliet"
-                                  },
+                                  ,
+"Norway": "Norge",
+"Sweden": "Sverige",
+"Poland": "Polen",
+"Czech Republic": "Tjekkiet",
+"Romania": "Rumænien",
+"North Macedonia": "Nordmakedonien",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "el":  {
                                       "Gabon":  "Γκαμπόν",
                                       "Democratic Republic of the Congo":  "Λαϊκή Δημοκρατία του Κονγκό",
@@ -8385,7 +8664,16 @@
                                       "Mauritius":  "Μαυρίκιος",
                                       "Moldova":  "Μολδαβία",
                                       "Mongolia":  "Μογγολία"
-                                  },
+                                  ,
+"Norway": "Νορβηγία",
+"Sweden": "Σουηδία",
+"Poland": "Πολωνία",
+"Czech Republic": "Τσεχική Δημοκρατία",
+"Romania": "Ρουμανία",
+"North Macedonia": "Βόρεια Μακεδονία",
+"Madagascar": "Μαδαγασκάρη",
+"Malawi": "Μαλάουι"
+},
                            "ta":  {
                                       "Gabon":  "காபோன்",
                                       "Democratic Republic of the Congo":  "காங்கோ ஜனநாயக குடியரசு",
@@ -8443,7 +8731,16 @@
                                       "Mauritius":  "மொரிஷியஸ்",
                                       "Moldova":  "மால்டோவா",
                                       "Mongolia":  "மங்கோலியா"
-                                  },
+                                  ,
+"Norway": "நார்வே",
+"Sweden": "ஸ்வீடன்",
+"Poland": "போலந்து",
+"Czech Republic": "செக் குடியரசு",
+"Romania": "ருமேனியா",
+"North Macedonia": "வடக்கு மாசிடோனியா",
+"Madagascar": "மடகாஸ்கர்",
+"Malawi": "மலாவி"
+},
                            "th":  {
                                       "Gabon":  "กาบอง",
                                       "Democratic Republic of the Congo":  "สาธารณรัฐประชาธิปไตยคองโก",
@@ -8501,7 +8798,16 @@
                                       "Mauritius":  "มอริเชียส",
                                       "Moldova":  "มอลโดวา",
                                       "Mongolia":  "มองโกเลีย"
-                                  },
+                                  ,
+"Norway": "นอร์เวย์",
+"Sweden": "สวีเดน",
+"Poland": "โปแลนด์",
+"Czech Republic": "สาธารณรัฐเช็ก",
+"Romania": "โรมาเนีย",
+"North Macedonia": "มาซิโดเนียเหนือ",
+"Madagascar": "มาดากัสการ์",
+"Malawi": "มาลาวี"
+},
                            "ro":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Republica Democratică Congo",
@@ -8559,7 +8865,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norvegia",
+"Sweden": "Suedia",
+"Poland": "Polonia",
+"Czech Republic": "Republica Cehă",
+"Romania": "România",
+"North Macedonia": "Macedonia de Nord",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "fr":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "République démocratique du Congo",
@@ -8617,7 +8932,16 @@
                                       "Mauritius":  "Maurice",
                                       "Moldova":  "Moldavie",
                                       "Mongolia":  "Mongolie"
-                                  },
+                                  ,
+"Norway": "Norvège",
+"Sweden": "Suède",
+"Poland": "Pologne",
+"Czech Republic": "République tchèque",
+"Romania": "Roumanie",
+"North Macedonia": "Macédoine du Nord",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "hu":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Kongói Demokratikus Köztársaság",
@@ -8675,7 +8999,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongólia"
-                                  },
+                                  ,
+"Norway": "Norvégia",
+"Sweden": "Svédország",
+"Poland": "Lengyelország",
+"Czech Republic": "Csehország",
+"Romania": "Románia",
+"North Macedonia": "Észak-Macedónia",
+"Madagascar": "Madagaszkár",
+"Malawi": "Malawi"
+},
                            "sq":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Republika Demokratike e Kongos",
@@ -8733,7 +9066,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldavia",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norvegjia",
+"Sweden": "Suedia",
+"Poland": "Polonia",
+"Czech Republic": "Republika Çeke",
+"Romania": "Rumania",
+"North Macedonia": "Maqedonia e Veriut",
+"Madagascar": "Madagaskari",
+"Malawi": "Malavi"
+},
                            "ml":  {
                                       "Gabon":  "ഗാബോൺ",
                                       "Democratic Republic of the Congo":  "ഡെമോക്രാറ്റിക് റിപ്പബ്ലിക് ഓഫ് കോംഗോ",
@@ -8791,7 +9133,16 @@
                                       "Mauritius":  "മൗറീഷ്യസ്",
                                       "Moldova":  "മോൾഡോവ",
                                       "Mongolia":  "മംഗോളിയ"
-                                  },
+                                  ,
+"Norway": "നോർവേ",
+"Sweden": "സ്വീഡൻ",
+"Poland": "പോളണ്ട്",
+"Czech Republic": "ചെക്ക് റിപ്പബ്ലിക്",
+"Romania": "റൊമാനിയ",
+"North Macedonia": "നോർത്ത് മാസിഡോണിയ",
+"Madagascar": "മഡഗാസ്കർ",
+"Malawi": "മലാവി"
+},
                            "pa":  {
                                       "Gabon":  "ਗੈਬੋਨ",
                                       "Democratic Republic of the Congo":  "ਕਾਂਗੋ ਦਾ ਲੋਕਤੰਤਰੀ ਗਣਰਾਜ",
@@ -8849,7 +9200,16 @@
                                       "Mauritius":  "ਮਾਰੀਸ਼ਸ",
                                       "Moldova":  "ਮੋਲਡੋਵਾ",
                                       "Mongolia":  "ਮੰਗੋਲੀਆ"
-                                  },
+                                  ,
+"Norway": "ਨਾਰਵੇ",
+"Sweden": "ਸਵੀਡਨ",
+"Poland": "ਪੋਲੈਂਡ",
+"Czech Republic": "ਚੈੱਕ ਗਣਰਾਜ",
+"Romania": "ਰੋਮਾਨੀਆ",
+"North Macedonia": "ਉੱਤਰੀ ਮੈਸੇਡੋਨੀਆ",
+"Madagascar": "ਮੈਡਾਗਾਸਕਰ",
+"Malawi": "ਮਲਾਵੀ"
+},
                            "id":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Republik Demokratik Kongo",
@@ -8907,7 +9267,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norwegia",
+"Sweden": "Swedia",
+"Poland": "Polandia",
+"Czech Republic": "Republik Ceko",
+"Romania": "Rumania",
+"North Macedonia": "Makedonia Utara",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "be":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Дэмакратычная Рэспубліка Конга",
@@ -8965,7 +9334,16 @@
                                       "Mauritius":  "Маўрыкій",
                                       "Moldova":  "Малдова",
                                       "Mongolia":  "Манголія"
-                                  },
+                                  ,
+"Norway": "Нарвегія",
+"Sweden": "Швецыя",
+"Poland": "Польшчы",
+"Czech Republic": "Чэхія",
+"Romania": "Румынія",
+"North Macedonia": "Паўночная Македонія",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малаві"
+},
                            "te":  {
                                       "Gabon":  "గాబోన్",
                                       "Democratic Republic of the Congo":  "డెమొక్రాటిక్ రిపబ్లిక్ ఆఫ్ ద కాంగో",
@@ -9023,7 +9401,16 @@
                                       "Mauritius":  "మారిషస్",
                                       "Moldova":  "మోల్డోవా",
                                       "Mongolia":  "మంగోలియా"
-                                  },
+                                  ,
+"Norway": "నార్వే",
+"Sweden": "స్వీడన్",
+"Poland": "పోలాండ్",
+"Czech Republic": "చెక్ రిపబ్లిక్",
+"Romania": "రొమేనియా",
+"North Macedonia": "ఉత్తర మాసిడోనియా",
+"Madagascar": "మడగాస్కర్",
+"Malawi": "మలావి"
+},
                            "fi":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Kongon demokraattinen tasavalta",
@@ -9081,7 +9468,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norja",
+"Sweden": "Ruotsi",
+"Poland": "Puola",
+"Czech Republic": "Tšekin tasavalta",
+"Romania": "Romania",
+"North Macedonia": "Pohjois-Makedonia",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "ur":  {
                                       "Gabon":  "گبون",
                                       "Democratic Republic of the Congo":  "جمہوری جمہوریہ کانگو",
@@ -9139,7 +9535,16 @@
                                       "Mauritius":  "ماریشس",
                                       "Moldova":  "مالڈووا",
                                       "Mongolia":  "منگولیا"
-                                  },
+                                  ,
+"Norway": "ناروے",
+"Sweden": "سویڈن",
+"Poland": "پولینڈ",
+"Czech Republic": "جمہوریہ چیک",
+"Romania": "رومانیہ",
+"North Macedonia": "شمالی مقدونیہ",
+"Madagascar": "مڈغاسکر",
+"Malawi": "ملاوی"
+},
                            "hi":  {
                                       "Gabon":  "गैबॉन",
                                       "Democratic Republic of the Congo":  "कांगो लोकतांत्रिक गणराज्य",
@@ -9197,7 +9602,16 @@
                                       "Mauritius":  "मॉरीशस",
                                       "Moldova":  "मोल्दोवा",
                                       "Mongolia":  "मंगोलिया"
-                                  },
+                                  ,
+"Norway": "नॉर्वे",
+"Sweden": "स्वीडन",
+"Poland": "पोलैंड",
+"Czech Republic": "चेक गणराज्य",
+"Romania": "रोमानिया",
+"North Macedonia": "उत्तर मैसेडोनिया",
+"Madagascar": "मेडागास्कर",
+"Malawi": "मलावी"
+},
                            "he":  {
                                       "Gabon":  "גאבון",
                                       "Democratic Republic of the Congo":  "הרפובליקה הדמוקרטית של קונגו",
@@ -9255,7 +9669,16 @@
                                       "Mauritius":  "מאוריציוס",
                                       "Moldova":  "מולדובה",
                                       "Mongolia":  "מונגוליה"
-                                  },
+                                  ,
+"Norway": "נורבגיה",
+"Sweden": "שבדיה",
+"Poland": "פולין",
+"Czech Republic": "צ'כיה",
+"Romania": "רומניה",
+"North Macedonia": "צפון מקדוניה",
+"Madagascar": "מדגסקר",
+"Malawi": "מלאווי"
+},
                            "ms":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Republik Demokratik Congo",
@@ -9313,7 +9736,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norway",
+"Sweden": "Sweden",
+"Poland": "Poland",
+"Czech Republic": "Republik Czech",
+"Romania": "Romania",
+"North Macedonia": "Macedonia Utara",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "mr":  {
                                       "Gabon":  "गॅबॉन",
                                       "Democratic Republic of the Congo":  "काँगोचे लोकशाही प्रजासत्ताक",
@@ -9371,7 +9803,16 @@
                                       "Mauritius":  "मॉरिशस",
                                       "Moldova":  "मोल्दोव्हा",
                                       "Mongolia":  "मंगोलिया"
-                                  },
+                                  ,
+"Norway": "नॉर्वे",
+"Sweden": "स्वीडन",
+"Poland": "पोलंड",
+"Czech Republic": "झेक प्रजासत्ताक",
+"Romania": "रोमानिया",
+"North Macedonia": "उत्तर मॅसेडोनिया",
+"Madagascar": "मादागास्कर",
+"Malawi": "मलावी"
+},
                            "ht":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Repiblik Demokratik Kongo a",
@@ -9429,7 +9870,16 @@
                                       "Mauritius":  "Moris",
                                       "Moldova":  "Moldavi",
                                       "Mongolia":  "Mongoli"
-                                  },
+                                  ,
+"Norway": "Nòvèj",
+"Sweden": "Syèd",
+"Poland": "Polòy",
+"Czech Republic": "Repiblik Tchekoslovaki",
+"Romania": "Woumani",
+"North Macedonia": "Nò Masedwann",
+"Madagascar": "Madagascar",
+"Malawi": "Malawi"
+},
                            "mn":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Бүгд Найрамдах Ардчилсан Конго Улс",
@@ -9487,7 +9937,16 @@
                                       "Mauritius":  "Маврики",
                                       "Moldova":  "Молдав",
                                       "Mongolia":  "Монгол"
-                                  },
+                                  ,
+"Norway": "Норвеги",
+"Sweden": "Швед",
+"Poland": "Польш",
+"Czech Republic": "Чех",
+"Romania": "Румын",
+"North Macedonia": "Хойд Македон",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малави"
+},
                            "no":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Den demokratiske republikken Kongo",
@@ -9545,7 +10004,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldova",
                                       "Mongolia":  "Mongolia"
-                                  },
+                                  ,
+"Norway": "Norge",
+"Sweden": "Sverige",
+"Poland": "Polen",
+"Czech Republic": "Tsjekkia",
+"Romania": "Romania",
+"North Macedonia": "Nord-Makedonia",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+},
                            "gu":  {
                                       "Gabon":  "ગેબોન",
                                       "Democratic Republic of the Congo":  "ડેમોક્રેટિક રિપબ્લિક ઓફ કોંગો",
@@ -9603,7 +10071,16 @@
                                       "Mauritius":  "મોરેશિયસ",
                                       "Moldova":  "મોલ્ડોવા",
                                       "Mongolia":  "મંગોલિયા"
-                                  },
+                                  ,
+"Norway": "નોર્વે",
+"Sweden": "સ્વીડન",
+"Poland": "પોલેન્ડ",
+"Czech Republic": "ચેક રિપબ્લિક",
+"Romania": "રોમાનિયા",
+"North Macedonia": "ઉત્તર મેસેડોનિયા",
+"Madagascar": "મેડાગાસ્કર",
+"Malawi": "માલાવી"
+},
                            "sl":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Demokratična republika Kongo",
@@ -9661,7 +10138,16 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldavija",
                                       "Mongolia":  "Mongolija"
-                                  },
+                                  ,
+"Norway": "Norveška",
+"Sweden": "Švedska",
+"Poland": "Poljska",
+"Czech Republic": "Češka",
+"Romania": "Romunija",
+"North Macedonia": "Severna Makedonija",
+"Madagascar": "Madagaskar",
+"Malawi": "Malavi"
+},
                            "ps":  {
                                       "Gabon":  "ګابون",
                                       "Democratic Republic of the Congo":  "د کانګو دیموکراتیک جمهوریت",
@@ -9719,7 +10205,16 @@
                                       "Mauritius":  "موریشس",
                                       "Moldova":  "مالدووا",
                                       "Mongolia":  "منګولیا"
-                                  },
+                                  ,
+"Norway": "ناروې",
+"Sweden": "سویډن",
+"Poland": "پولنډ",
+"Czech Republic": "د چک جمهوریت",
+"Romania": "رومانیا",
+"North Macedonia": "شمالي مقدونیه",
+"Madagascar": "ماداګاسکر",
+"Malawi": "مالوي"
+},
                            "kk":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Конго Демократиялық Республикасы",
@@ -9777,7 +10272,16 @@
                                       "Mauritius":  "Маврикий",
                                       "Moldova":  "Молдова",
                                       "Mongolia":  "Моңғолия"
-                                  },
+                                  ,
+"Norway": "Норвегия",
+"Sweden": "Швеция",
+"Poland": "Польша",
+"Czech Republic": "Чехия",
+"Romania": "Румыния",
+"North Macedonia": "Солтүстік Македония",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малави"
+},
                            "my":  {
                                       "Gabon":  "ဂါဘွန်",
                                       "Democratic Republic of the Congo":  "ကွန်ဂိုဒီမိုကရက်တစ်သမ္မတနိုင်ငံ",
@@ -9835,7 +10339,16 @@
                                       "Mauritius":  "မောရစ်သျှ",
                                       "Moldova":  "မော်လ်ဒိုဗာ",
                                       "Mongolia":  "မွန်ဂိုလီးယား"
-                                  },
+                                  ,
+"Norway": "နော်ဝေး",
+"Sweden": "ဆွီဒင်",
+"Poland": "ပိုလန်",
+"Czech Republic": "ချက်သမ္မတနိုင်ငံ၊",
+"Romania": "ရိုမေးနီးယား",
+"North Macedonia": "မြောက်မက်ဆီဒိုးနီးယား",
+"Madagascar": "မဒါဂတ်စကာ",
+"Malawi": "မော်လဝီ"
+},
                            "uk":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Демократична Республіка Конго",
@@ -9893,7 +10406,16 @@
                                       "Mauritius":  "Маврикій",
                                       "Moldova":  "Молдова",
                                       "Mongolia":  "Монголія"
-                                  },
+                                  ,
+"Norway": "Норвегія",
+"Sweden": "Швеція",
+"Poland": "Польща",
+"Czech Republic": "Чехія",
+"Romania": "Румунія",
+"North Macedonia": "Північна Македонія",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малаві"
+},
                            "bg":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Демократична република Конго",
@@ -9951,7 +10473,16 @@
                                       "Mauritius":  "Мавриций",
                                       "Moldova":  "Молдова",
                                       "Mongolia":  "Монголия"
-                                  },
+                                  ,
+"Norway": "Норвегия",
+"Sweden": "Швеция",
+"Poland": "Полша",
+"Czech Republic": "Чехия",
+"Romania": "Румъния",
+"North Macedonia": "Северна Македония",
+"Madagascar": "Мадагаскар",
+"Malawi": "Малави"
+},
                            "sr":  {
                                       "Gabon":  "Габон",
                                       "Democratic Republic of the Congo":  "Демократска Република Конго",
@@ -10009,7 +10540,16 @@
                                       "Mauritius":  "Маурицијус",
                                       "Moldova":  "Молдавија",
                                       "Mongolia":  "Монголија"
-                                  },
+                                  ,
+"Norway": "Норвешка",
+"Sweden": "Сведен",
+"Poland": "Пољска",
+"Czech Republic": "Чешка Република",
+"Romania": "Румунија",
+"North Macedonia": "Северна Македонија",
+"Madagascar": "Мадагасцар",
+"Malawi": "Малави"
+},
                            "nl":  {
                                       "Gabon":  "Gabon",
                                       "Democratic Republic of the Congo":  "Democratische Republiek Congo",
@@ -10067,8 +10607,19 @@
                                       "Mauritius":  "Mauritius",
                                       "Moldova":  "Moldavië",
                                       "Mongolia":  "Mongolië"
-                                  }
-                       },
+                                  ,
+"Norway": "Noorwegen",
+"Sweden": "Zweden",
+"Poland": "Polen",
+"Czech Republic": "Tsjechië",
+"Romania": "Roemenië",
+"North Macedonia": "Noord-Macedonië",
+"Madagascar": "Madagaskar",
+"Malawi": "Malawi"
+}
+                       ,
+"en": {"Norway": "Norway", "Sweden": "Sweden", "Poland": "Poland", "Czech Republic": "Czech Republic", "Romania": "Romania", "North Macedonia": "North Macedonia", "Madagascar": "Madagascar", "Malawi": "Malawi"}
+},
     "currency_labels":  {
                             "sw":  {
                                        "cdf":  "Faranga ya Kongo",
@@ -10123,7 +10674,16 @@
                                        "uah":  "Kiukreni hryvnia",
                                        "qar":  "Riyal ya Qatar",
                                        "etb":  "Birr wa Ethiopia"
-                                   },
+                                   ,
+"nok": "Krone ya Norway",
+"sek": "Krona ya Uswidi",
+"pln": "Zloti ya Polandi",
+"czk": "koruna ya Czech",
+"ron": "Leu ya Kiromania",
+"mkd": "dinari ya Kimasedonia",
+"mga": "Ariary ya Malagasy",
+"mwk": "Kwacha ya Malawi"
+},
                             "tr":  {
                                        "cdf":  "Kongo frangı",
                                        "all":  "Arnavut leki",
@@ -10177,7 +10737,16 @@
                                        "uah":  "Ukrayna Grivnası",
                                        "qar":  "Katar riyali",
                                        "etb":  "Etiyopya birri"
-                                   },
+                                   ,
+"nok": "Norveç kronu",
+"sek": "İsveç kronu",
+"pln": "Polonya zlotisi",
+"czk": "Çek korunası",
+"ron": "Romen leyi",
+"mkd": "Makedon dinarı",
+"mga": "Madagaskar aryası",
+"mwk": "Malavi kvaçası"
+},
                             "fil":  {
                                         "cdf":  "Congolese franc",
                                         "all":  "Albanian lek",
@@ -10231,7 +10800,16 @@
                                         "uah":  "Ukrainian Hryvnia",
                                         "qar":  "Qatari riyal",
                                         "etb":  "Ethiopian birr"
-                                    },
+                                    ,
+"nok": "Norwegian krone",
+"sek": "Swedish krona",
+"pln": "Polish zloty",
+"czk": "Czech koruna",
+"ron": "Romanian leu",
+"mkd": "denar ng Macedonian",
+"mga": "Malagasy ariary",
+"mwk": "Malawian kwacha"
+},
                             "pl":  {
                                        "cdf":  "Frank kongijski",
                                        "all":  "lek albański",
@@ -10285,7 +10863,16 @@
                                        "uah":  "Hrywna ukraińska",
                                        "qar":  "Rial Katarski",
                                        "etb":  "Birr etiopski"
-                                   },
+                                   ,
+"nok": "korona norweska",
+"sek": "korona szwedzka",
+"pln": "złoty polski",
+"czk": "korona czeska",
+"ron": "lej rumuński",
+"mkd": "denar macedoński",
+"mga": "Ariusz malgaski",
+"mwk": "Kwacha malawijska"
+},
                             "km":  {
                                        "cdf":  "ហ្វ្រង់កុងហ្គោ",
                                        "all":  "ឡេកអាល់បានី",
@@ -10339,7 +10926,16 @@
                                        "uah":  "hryvnia អ៊ុយក្រែន",
                                        "qar":  "រីយ៉ាល់កាតា",
                                        "etb":  "ប៊ីរអេត្យូពី"
-                                   },
+                                   ,
+"nok": "ក្រូនន័រវេស",
+"sek": "ក្រូណាស៊ុយអែត",
+"pln": "ប៉ូឡូញ zloty",
+"czk": "ឆេកកូរូណា",
+"ron": "ឡឺរ៉ូម៉ានី",
+"mkd": "ដាណាម៉ាសេដូនៀ",
+"mga": "អារីរីម៉ាឡាហ្គាស៊ី",
+"mwk": "ក្វាចាម៉ាឡាវី"
+},
                             "lt":  {
                                        "cdf":  "Kongo frankas",
                                        "all":  "Albanų lekas",
@@ -10393,7 +10989,16 @@
                                        "uah":  "Ukrainos grivina",
                                        "qar":  "Kataro rialas",
                                        "etb":  "Etiopijos birr"
-                                   },
+                                   ,
+"nok": "Norvegijos krona",
+"sek": "Švedijos krona",
+"pln": "Lenkijos zlotas",
+"czk": "Čekijos krona",
+"ron": "Rumunijos lėja",
+"mkd": "Makedonijos denaras",
+"mga": "Madagaskaro ariary",
+"mwk": "Malavio kwacha"
+},
                             "ne":  {
                                        "cdf":  "कंगोली फ्रान्क",
                                        "all":  "अल्बेनियन लेक",
@@ -10447,7 +11052,16 @@
                                        "uah":  "युक्रेनी रिव्निया",
                                        "qar":  "कतारी रियाल",
                                        "etb":  "इथियोपियन बिर"
-                                   },
+                                   ,
+"nok": "नर्वेली क्रोन",
+"sek": "स्विडेनी क्रोना",
+"pln": "पोलिश ज्लोटी",
+"czk": "चेक कोरुना",
+"ron": "रोमानियाली लिउ",
+"mkd": "म्यासेडोनियन दिनार",
+"mga": "मालागासी एरियारी",
+"mwk": "मलावियन क्वाचा"
+},
                             "uz":  {
                                        "cdf":  "Kongo franki",
                                        "all":  "Alban lek",
@@ -10501,7 +11115,16 @@
                                        "uah":  "Ukraina grivnasi",
                                        "qar":  "Qatar riyali",
                                        "etb":  "Efiopiya birri"
-                                   },
+                                   ,
+"nok": "Norvegiya kronasi",
+"sek": "Shved kronasi",
+"pln": "Polsha zlotiyasi",
+"czk": "Chexiya korunasi",
+"ron": "Ruminiya leyi",
+"mkd": "Makedoniya dinari",
+"mga": "Malagasy ariari",
+"mwk": "Malavi kvachasi"
+},
                             "fa":  {
                                        "cdf":  "فرانک کنگو",
                                        "all":  "لک آلبانی",
@@ -10555,7 +11178,16 @@
                                        "uah":  "گریونا اوکراین",
                                        "qar":  "ریال قطر",
                                        "etb":  "بیر اتیوپی"
-                                   },
+                                   ,
+"nok": "کرون نروژ",
+"sek": "کرون سوئد",
+"pln": "زلوتی لهستانی",
+"czk": "کرون چک",
+"ron": "لئو رومانیایی",
+"mkd": "دینار مقدونی",
+"mga": "آریاری مالاگاسی",
+"mwk": "کواچای مالاوی"
+},
                             "az":  {
                                        "cdf":  "Konqo frankı",
                                        "all":  "alban lek",
@@ -10609,7 +11241,16 @@
                                        "uah":  "ukrayna qrivnası",
                                        "qar":  "Qətər riyalı",
                                        "etb":  "Efiopiya birri"
-                                   },
+                                   ,
+"nok": "Norveç kronu",
+"sek": "isveç kronu",
+"pln": "Polşa zlotisi",
+"czk": "Çex korunası",
+"ron": "Rumıniya leyi",
+"mkd": "Makedoniya dinarı",
+"mga": "Malaqas ariarisi",
+"mwk": "Malavi kvaçası"
+},
                             "sk":  {
                                        "cdf":  "konžský frank",
                                        "all":  "albánsky lek",
@@ -10663,7 +11304,16 @@
                                        "uah":  "Ukrajinská hrivna",
                                        "qar":  "katarský rijál",
                                        "etb":  "etiópsky birr"
-                                   },
+                                   ,
+"nok": "Nórska koruna",
+"sek": "švédska koruna",
+"pln": "Poľský zlotý",
+"czk": "česká koruna",
+"ron": "rumunský leu",
+"mkd": "macedónsky denár",
+"mga": "Madagaskarský ariár",
+"mwk": "Malawijská kwacha"
+},
                             "zh":  {
                                        "cdf":  "刚果法郎",
                                        "all":  "阿尔巴尼亚列克",
@@ -10717,7 +11367,16 @@
                                        "uah":  "乌克兰格里夫纳",
                                        "qar":  "卡塔尔里亚尔",
                                        "etb":  "埃塞俄比亚比尔"
-                                   },
+                                   ,
+"nok": "挪威克朗",
+"sek": "瑞典克朗",
+"pln": "波兰兹罗提",
+"czk": "捷克克朗",
+"ron": "罗马尼亚列伊",
+"mkd": "马其顿代纳尔",
+"mga": "马达加斯加阿里阿里",
+"mwk": "马拉维克瓦查"
+},
                             "zh_hant":  {
                                             "cdf":  "剛果法郎",
                                             "all":  "阿爾巴尼亞列克",
@@ -10771,7 +11430,16 @@
                                             "uah":  "烏克蘭格里夫納",
                                             "qar":  "卡達裡亞爾",
                                             "etb":  "衣索比亞比爾"
-                                        },
+                                        ,
+"nok": "挪威克朗",
+"sek": "瑞典克朗",
+"pln": "波蘭茲羅提",
+"czk": "捷克克朗",
+"ron": "羅馬尼亞列伊",
+"mkd": "馬其頓代納爾",
+"mga": "馬達加斯加阿里阿里",
+"mwk": "馬拉維克瓦查"
+},
                             "it":  {
                                        "cdf":  "Franco congolese",
                                        "all":  "Lek albanese",
@@ -10825,7 +11493,16 @@
                                        "uah":  "Grivnia ucraina",
                                        "qar":  "Riyal del Qatar",
                                        "etb":  "Birr etiope"
-                                   },
+                                   ,
+"nok": "Corona norvegese",
+"sek": "Corona svedese",
+"pln": "Zloty polacco",
+"czk": "Corona ceca",
+"ron": "Leu rumeno",
+"mkd": "Denaro macedone",
+"mga": "Ariary malgascio",
+"mwk": "Kwacha del Malawi"
+},
                             "lv":  {
                                        "cdf":  "Kongo franks",
                                        "all":  "Albāņu leks",
@@ -10879,7 +11556,16 @@
                                        "uah":  "Ukrainas grivna",
                                        "qar":  "Kataras riāls",
                                        "etb":  "Etiopijas birr"
-                                   },
+                                   ,
+"nok": "Norvēģijas krona",
+"sek": "Zviedrijas krona",
+"pln": "Polijas zlots",
+"czk": "Čehijas krona",
+"ron": "Rumānijas leja",
+"mkd": "Maķedonijas denārs",
+"mga": "Madagaskaras ariārs",
+"mwk": "Malāvijas kwacha"
+},
                             "de":  {
                                        "cdf":  "Kongolesischer Franken",
                                        "all":  "Albanischer Lek",
@@ -10933,7 +11619,16 @@
                                        "uah":  "Ukrainische Griwna",
                                        "qar":  "Katarischer Rial",
                                        "etb":  "Äthiopischer Birr"
-                                   },
+                                   ,
+"nok": "Norwegische Krone",
+"sek": "Schwedische Krone",
+"pln": "Polnischer Zloty",
+"czk": "Tschechische Krone",
+"ron": "Rumänischer Leu",
+"mkd": "Mazedonischer Denar",
+"mga": "Madagassisches Ariary",
+"mwk": "Malawische Kwacha"
+},
                             "bs":  {
                                        "cdf":  "kongoanski frank",
                                        "all":  "albanski lek",
@@ -10987,7 +11682,16 @@
                                        "uah":  "ukrajinska grivna",
                                        "qar":  "katarski rijal",
                                        "etb":  "Etiopski birr"
-                                   },
+                                   ,
+"nok": "norveška kruna",
+"sek": "švedska kruna",
+"pln": "Polish zloty",
+"czk": "Češka kruna",
+"ron": "rumunski leu",
+"mkd": "makedonski denar",
+"mga": "Malagasy ariary",
+"mwk": "Malawian kwacha"
+},
                             "ko":  {
                                        "cdf":  "콩고 프랑",
                                        "all":  "알바니아 렉",
@@ -11041,7 +11745,16 @@
                                        "uah":  "우크라이나 그리브냐",
                                        "qar":  "카타르 리얄",
                                        "etb":  "에티오피아 비르"
-                                   },
+                                   ,
+"nok": "노르웨이 크로네",
+"sek": "스웨덴 크로나",
+"pln": "폴란드 즐로티",
+"czk": "체코 코루나",
+"ron": "루마니아 레우",
+"mkd": "마케도니아 디나르",
+"mga": "마다가스카르 아리아리",
+"mwk": "말라위 콰차"
+},
                             "sv":  {
                                        "cdf":  "Kongolesisk franc",
                                        "all":  "Albansk lek",
@@ -11095,7 +11808,16 @@
                                        "uah":  "ukrainska hryvnian",
                                        "qar":  "Qatarisk riyal",
                                        "etb":  "Etiopisk birr"
-                                   },
+                                   ,
+"nok": "norska kronan",
+"sek": "svenska kronor",
+"pln": "polska zloty",
+"czk": "Tjeckisk koruna",
+"ron": "rumänska leu",
+"mkd": "makedonska denarer",
+"mga": "Madagaskar ariary",
+"mwk": "Malawisk kwacha"
+},
                             "es":  {
                                        "cdf":  "franco congoleño",
                                        "all":  "lek albanés",
@@ -11149,7 +11871,16 @@
                                        "uah":  "grivna ucraniana",
                                        "qar":  "rial catarí",
                                        "etb":  "birr etíope"
-                                   },
+                                   ,
+"nok": "corona noruega",
+"sek": "corona sueca",
+"pln": "zloty polaco",
+"czk": "corona checa",
+"ron": "leu rumano",
+"mkd": "denar macedonio",
+"mga": "ariary malgache",
+"mwk": "kwacha de malawi"
+},
                             "bn":  {
                                        "cdf":  "কঙ্গোলিজ ফ্রাঙ্ক",
                                        "all":  "আলবেনিয়ান লেক",
@@ -11203,7 +11934,16 @@
                                        "uah":  "ইউক্রেনীয় রিভনিয়া",
                                        "qar":  "কাতারি রিয়াল",
                                        "etb":  "ইথিওপিয়ান বির"
-                                   },
+                                   ,
+"nok": "নরওয়েজিয়ান ক্রোন",
+"sek": "সুইডিশ ক্রোনা",
+"pln": "পোলিশ জ্লটি",
+"czk": "চেক কোরুনা",
+"ron": "রোমানিয়ান লিউ",
+"mkd": "ম্যাসেডোনিয়ান ডেনার",
+"mga": "মালাগাসি এরিয়ারি",
+"mwk": "মালাউইয়ান কোয়াচা"
+},
                             "ar":  {
                                        "cdf":  "الفرنك الكونغولي",
                                        "all":  "ليك الألباني",
@@ -11257,7 +11997,16 @@
                                        "uah":  "الهريفنيا الأوكرانية",
                                        "qar":  "الريال القطري",
                                        "etb":  "بير اثيوبي"
-                                   },
+                                   ,
+"nok": "كرونة نرويجية",
+"sek": "الكرونا السويدية",
+"pln": "الزلوتي البولندي",
+"czk": "كورونا التشيكية",
+"ron": "ليو الروماني",
+"mkd": "دينار مقدوني",
+"mga": "أرياري مدغشقر",
+"mwk": "كواشا ملاوية"
+},
                             "vi":  {
                                        "cdf":  "Đồng franc Congo",
                                        "all":  "lek Albania",
@@ -11311,7 +12060,16 @@
                                        "uah":  "hryvnia Ukraina",
                                        "qar":  "riyal Qatar",
                                        "etb":  "Birr Ethiopia"
-                                   },
+                                   ,
+"nok": "Krone Na Uy",
+"sek": "đồng krona Thụy Điển",
+"pln": "Zloty của Ba Lan",
+"czk": "Koruna Séc",
+"ron": "Đồng leu Rumani",
+"mkd": "Denar Macedonia",
+"mga": "Ariary Malagasy",
+"mwk": "Đồng kwacha của Malawi"
+},
                             "ru":  {
                                        "cdf":  "Конголезский франк",
                                        "all":  "Албанский лек",
@@ -11365,7 +12123,16 @@
                                        "uah":  "Украинская гривна",
                                        "qar":  "Катарский риал",
                                        "etb":  "Эфиопский быр"
-                                   },
+                                   ,
+"nok": "Норвежская крона",
+"sek": "Шведская крона",
+"pln": "Польский злотый",
+"czk": "Чешская крона",
+"ron": "Румынский лей",
+"mkd": "македонский денар",
+"mga": "Малагасийский ариарий",
+"mwk": "Малавийская квача"
+},
                             "pt":  {
                                        "cdf":  "franco congolês",
                                        "all":  "lek albanês",
@@ -11419,7 +12186,16 @@
                                        "uah":  "hryvnia ucraniana",
                                        "qar":  "rial catariano",
                                        "etb":  "birr etíope"
-                                   },
+                                   ,
+"nok": "coroa norueguesa",
+"sek": "coroa sueca",
+"pln": "Zlóti polonês",
+"czk": "Coroa Checa",
+"ron": "leu romeno",
+"mkd": "Dinar macedônio",
+"mga": "Ariário malgaxe",
+"mwk": "Kwacha do Malawi"
+},
                             "si":  {
                                        "cdf":  "කොංගෝ ෆ්රෑන්ක්",
                                        "all":  "ඇල්බේනියානු ලෙක්",
@@ -11473,7 +12249,16 @@
                                        "uah":  "යුක්රේනියානු hryvnia",
                                        "qar":  "කටාර් රියාල්",
                                        "etb":  "ඉතියෝපියානු බර්"
-                                   },
+                                   ,
+"nok": "නෝර්වීජියානු ක්‍රෝන්",
+"sek": "ස්වීඩන් ක්‍රෝනා",
+"pln": "පෝලන්ත ස්ලෝටි",
+"czk": "චෙක් කොරුනා",
+"ron": "රුමේනියානු ලියු",
+"mkd": "මැසිඩෝනියානු ඩිනාර්",
+"mga": "මැලගසි ඇරියරි",
+"mwk": "Malawian kwacha"
+},
                             "ja":  {
                                        "cdf":  "コンゴフラン",
                                        "all":  "アルバニアのレク",
@@ -11527,7 +12312,16 @@
                                        "uah":  "ウクライナ グリブナ",
                                        "qar":  "カタールリヤル",
                                        "etb":  "エチオピアブル"
-                                   },
+                                   ,
+"nok": "ノルウェークローネ",
+"sek": "スウェーデン クローナ",
+"pln": "ポーランドズロチ",
+"czk": "チェコ コルナ",
+"ron": "ルーマニア・レイ",
+"mkd": "マケドニア ディナール",
+"mga": "マダガスカル語アリアリ",
+"mwk": "マラウイクワチャ"
+},
                             "kn":  {
                                        "cdf":  "ಕಾಂಗೋಲೀಸ್ ಫ್ರಾಂಕ್",
                                        "all":  "ಅಲ್ಬೇನಿಯನ್ ಲೆಕ್",
@@ -11581,7 +12375,16 @@
                                        "uah":  "ಉಕ್ರೇನಿಯನ್ ಹಿರ್ವಿನಿಯಾ",
                                        "qar":  "ಕತಾರಿ ರಿಯಾಲ್",
                                        "etb":  "ಇಥಿಯೋಪಿಯನ್ ಬಿರ್"
-                                   },
+                                   ,
+"nok": "ನಾರ್ವೇಜಿಯನ್ ಕ್ರೋನ್",
+"sek": "ಸ್ವೀಡಿಷ್ ಕ್ರೋನಾ",
+"pln": "ಪೋಲಿಷ್ ಝ್ಲೋಟಿ",
+"czk": "ಜೆಕ್ ಕೊರುನಾ",
+"ron": "ರೊಮೇನಿಯನ್ ಲಿಯು",
+"mkd": "ಮೆಸಿಡೋನಿಯನ್ ದಿನಾರ್",
+"mga": "ಮಲಗಾಸಿ ಏರಿಯರಿ",
+"mwk": "ಮಲವಿಯನ್ ಕ್ವಾಚಾ"
+},
                             "cs":  {
                                        "cdf":  "konžský frank",
                                        "all":  "albánský lek",
@@ -11635,7 +12438,16 @@
                                        "uah":  "ukrajinská hřivna",
                                        "qar":  "katarský rijál",
                                        "etb":  "Etiopský birr"
-                                   },
+                                   ,
+"nok": "norská koruna",
+"sek": "švédská koruna",
+"pln": "polský zlotý",
+"czk": "česká koruna",
+"ron": "rumunský leu",
+"mkd": "makedonský denár",
+"mga": "Madagaskarský ariary",
+"mwk": "Malawijská kwacha"
+},
                             "hr":  {
                                        "cdf":  "kongoanski franak",
                                        "all":  "albanski lek",
@@ -11689,7 +12501,16 @@
                                        "uah":  "Ukrajinska grivna",
                                        "qar":  "katarski rijal",
                                        "etb":  "etiopski bir"
-                                   },
+                                   ,
+"nok": "Norveška kruna",
+"sek": "švedska kruna",
+"pln": "poljski zlot",
+"czk": "češka kruna",
+"ron": "rumunjski lej",
+"mkd": "makedonski denar",
+"mga": "madagaskarski arijar",
+"mwk": "malavijska kwacha"
+},
                             "da":  {
                                        "cdf":  "congolesiske franc",
                                        "all":  "Albansk lek",
@@ -11743,7 +12564,16 @@
                                        "uah":  "Ukrainsk Hryvnia",
                                        "qar":  "Qatarisk riyal",
                                        "etb":  "Etiopisk birr"
-                                   },
+                                   ,
+"nok": "norske kroner",
+"sek": "svenske kroner",
+"pln": "polske zloty",
+"czk": "tjekkiske koruna",
+"ron": "rumænsk leu",
+"mkd": "makedonske denarer",
+"mga": "Madagaskars ariary",
+"mwk": "Malawisk kwacha"
+},
                             "el":  {
                                        "cdf":  "Φράγκο Κονγκό",
                                        "all":  "αλβανικά λεκ",
@@ -11797,7 +12627,16 @@
                                        "uah":  "Ουκρανικό hryvnia",
                                        "qar":  "Ριάλ Κατάρ",
                                        "etb":  "Αιθιοπική μπιρ"
-                                   },
+                                   ,
+"nok": "Κορώνα Νορβηγίας",
+"sek": "σουηδική κορόνα",
+"pln": "Πολωνικό ζλότι",
+"czk": "Κορόνα Τσεχίας",
+"ron": "ρουμανικό λέι",
+"mkd": "Μακεδονικό δηνάριο",
+"mga": "Μαδαγασκάρης αριάρι",
+"mwk": "Κουάτσα του Μαλάουι"
+},
                             "ta":  {
                                        "cdf":  "காங்கோ பிராங்க்",
                                        "all":  "அல்பேனிய லெக்",
@@ -11851,7 +12690,16 @@
                                        "uah":  "உக்ரேனிய ஹ்ரிவ்னியா",
                                        "qar":  "கத்தார் ரியால்",
                                        "etb":  "எத்தியோப்பியன் பிர்ர்"
-                                   },
+                                   ,
+"nok": "நார்வேஜியன் குரோன்",
+"sek": "ஸ்வீடிஷ் குரோனா",
+"pln": "போலிஷ் ஸ்லோட்டி",
+"czk": "செக் கொருனா",
+"ron": "ரோமானிய லியூ",
+"mkd": "மாசிடோனிய தேனார்",
+"mga": "மலகாசி அரியரி",
+"mwk": "மலாவிய குவாச்சா"
+},
                             "th":  {
                                        "cdf":  "ฟรังก์คองโก",
                                        "all":  "เล็กแอลเบเนีย",
@@ -11905,7 +12753,16 @@
                                        "uah":  "ฮรีฟเนียยูเครน",
                                        "qar":  "ริยาลกาตาร์",
                                        "etb":  "Birr เอธิโอเปีย"
-                                   },
+                                   ,
+"nok": "โครนนอร์เวย์",
+"sek": "โครนสวีเดน",
+"pln": "ซลอตีโปแลนด์",
+"czk": "โครูนาเช็ก",
+"ron": "ลิวโรมาเนีย",
+"mkd": "เดนาร์มาซิโดเนีย",
+"mga": "อาเรียรีมาลากาซี",
+"mwk": "ควาชามาลาวี"
+},
                             "ro":  {
                                        "cdf":  "franc congolez",
                                        "all":  "lek albanez",
@@ -11959,7 +12816,16 @@
                                        "uah":  "Grivna ucraineană",
                                        "qar":  "rial qatari",
                                        "etb":  "birr etiopian"
-                                   },
+                                   ,
+"nok": "coroana norvegiana",
+"sek": "coroana suedeză",
+"pln": "Zlotul polonez",
+"czk": "coroana ceha",
+"ron": "leu romanesc",
+"mkd": "denar macedonean",
+"mga": "ariar malgaș",
+"mwk": "kwacha din Malawi"
+},
                             "fr":  {
                                        "cdf":  "franc congolais",
                                        "all":  "Lek albanais",
@@ -12013,7 +12879,16 @@
                                        "uah":  "Hryvnia ukrainienne",
                                        "qar":  "Riyal qatari",
                                        "etb":  "Birr éthiopien"
-                                   },
+                                   ,
+"nok": "Couronne norvégienne",
+"sek": "couronne suédoise",
+"pln": "Zloty polonais",
+"czk": "Couronne tchèque",
+"ron": "Leu roumain",
+"mkd": "Denar macédonien",
+"mga": "Ariary malgache",
+"mwk": "Kwacha malawien"
+},
                             "hu":  {
                                        "cdf":  "kongói frank",
                                        "all":  "albán lek",
@@ -12067,7 +12942,16 @@
                                        "uah":  "ukrán hrivnya",
                                        "qar":  "katari riál",
                                        "etb":  "etióp birr"
-                                   },
+                                   ,
+"nok": "norvég korona",
+"sek": "svéd korona",
+"pln": "lengyel zloty",
+"czk": "cseh korona",
+"ron": "román lej",
+"mkd": "macedón dénár",
+"mga": "madagaszkári ariary",
+"mwk": "malawi kwacha"
+},
                             "sq":  {
                                        "cdf":  "franga kongoleze",
                                        "all":  "leke shqiptare",
@@ -12121,7 +13005,16 @@
                                        "uah":  "Hryvnia ukrainase",
                                        "qar":  "Rial i Katarit",
                                        "etb":  "birr etiopian"
-                                   },
+                                   ,
+"nok": "korona norvegjeze",
+"sek": "krona suedeze",
+"pln": "zloty polake",
+"czk": "korona çeke",
+"ron": "leu rumun",
+"mkd": "denar maqedonas",
+"mga": "Ariari malagazi",
+"mwk": "Kwacha Malaviane"
+},
                             "ml":  {
                                        "cdf":  "കോംഗോസ് ഫ്രാങ്ക്",
                                        "all":  "അൽബേനിയൻ ലെക്",
@@ -12175,7 +13068,16 @@
                                        "uah":  "ഉക്രേനിയൻ ഹ്രീവ്നിയ",
                                        "qar":  "ഖത്തർ റിയാൽ",
                                        "etb":  "എത്യോപ്യൻ ബിർ"
-                                   },
+                                   ,
+"nok": "നോർവീജിയൻ ക്രോൺ",
+"sek": "സ്വീഡിഷ് ക്രോണ",
+"pln": "പോളിഷ് സ്ലോട്ടി",
+"czk": "ചെക്ക് കൊരുണ",
+"ron": "റൊമാനിയൻ ല്യൂ",
+"mkd": "മാസിഡോണിയൻ ദിനാർ",
+"mga": "മലഗാസി അരിയാരി",
+"mwk": "മലാവിയൻ ക്വാച്ച"
+},
                             "pa":  {
                                        "cdf":  "ਕਾਂਗੋਲੀਜ਼ ਫ੍ਰੈਂਕ",
                                        "all":  "ਅਲਬਾਨੀਅਨ ਲੇਕ",
@@ -12229,7 +13131,16 @@
                                        "uah":  "ਯੂਕਰੇਨੀ ਰਿਵਨੀਆ",
                                        "qar":  "ਕਤਾਰੀ ਰਿਆਲ",
                                        "etb":  "ਇਥੋਪੀਅਨ ਬਿਰਰ"
-                                   },
+                                   ,
+"nok": "ਨਾਰਵੇਈ ਕ੍ਰੋਨ",
+"sek": "ਸਵੀਡਿਸ਼ ਕਰੋਨਾ",
+"pln": "ਪੋਲਿਸ਼ ਜ਼ਲੋਟੀ",
+"czk": "ਚੈੱਕ ਕੋਰੁਨਾ",
+"ron": "ਰੋਮਾਨੀਅਨ ਲਿਊ",
+"mkd": "ਮੈਸੇਡੋਨੀਅਨ ਦੀਨਾਰ",
+"mga": "ਮਾਲਾਗਾਸੀ ਏਰੀਰੀ",
+"mwk": "ਮਲਾਵੀਅਨ ਕਵਾਚਾ"
+},
                             "id":  {
                                        "cdf":  "franc Kongo",
                                        "all":  "Lek Albania",
@@ -12283,7 +13194,16 @@
                                        "uah":  "hryvnia Ukraina",
                                        "qar":  "Riyal Qatar",
                                        "etb":  "Birr Ethiopia"
-                                   },
+                                   ,
+"nok": "Krone Norwegia",
+"sek": "Krona Swedia",
+"pln": "Zloty Polandia",
+"czk": "Koruna Ceko",
+"ron": "Leu Rumania",
+"mkd": "Denar Makedonia",
+"mga": "Ariary Malagasi",
+"mwk": "Kwacha Malawi"
+},
                             "be":  {
                                        "cdf":  "кангалезскі франк",
                                        "all":  "Албанскі лек",
@@ -12337,7 +13257,16 @@
                                        "uah":  "украінская грыўна",
                                        "qar":  "Катарскі рыял",
                                        "etb":  "Эфіёпскі быр"
-                                   },
+                                   ,
+"nok": "Нарвежская крона",
+"sek": "Шведская крона",
+"pln": "польскі злоты",
+"czk": "чэшская крона",
+"ron": "румынскі лей",
+"mkd": "Македонскі дэнар",
+"mga": "Малагасійскі арыяры",
+"mwk": "Малавійская квача"
+},
                             "te":  {
                                        "cdf":  "కాంగో ఫ్రాంక్",
                                        "all":  "అల్బేనియన్ లెక్",
@@ -12391,7 +13320,16 @@
                                        "uah":  "ఉక్రేనియన్ హ్రైవ్నియా",
                                        "qar":  "ఖతార్ రియాల్",
                                        "etb":  "ఇథియోపియన్ బిర్"
-                                   },
+                                   ,
+"nok": "నార్వేజియన్ క్రోన్",
+"sek": "స్వీడిష్ క్రోనా",
+"pln": "పోలిష్ జ్లోటీ",
+"czk": "చెక్ కోరునా",
+"ron": "రొమేనియన్ ల్యూ",
+"mkd": "మాసిడోనియన్ డినార్",
+"mga": "మాలాగసీ అరియరీ",
+"mwk": "మలావియన్ క్వాచా"
+},
                             "fi":  {
                                        "cdf":  "Kongon frangi",
                                        "all":  "Albanialainen lek",
@@ -12445,7 +13383,16 @@
                                        "uah":  "Ukrainan grivnia",
                                        "qar":  "Qatarin riaali",
                                        "etb":  "Etiopian birr"
-                                   },
+                                   ,
+"nok": "Norjan kruunu",
+"sek": "Ruotsin kruunu",
+"pln": "Puolan zloty",
+"czk": "Tšekin koruna",
+"ron": "Romanian leu",
+"mkd": "Makedonian denaari",
+"mga": "Madagaskarin saarnaaja",
+"mwk": "Malawilainen kwacha"
+},
                             "ur":  {
                                        "cdf":  "کانگو فرانک",
                                        "all":  "البانیائی لیک",
@@ -12499,7 +13446,16 @@
                                        "uah":  "یوکرائنی ہریونیا",
                                        "qar":  "قطری ریال",
                                        "etb":  "ایتھوپین برر"
-                                   },
+                                   ,
+"nok": "نارویجن کرون",
+"sek": "سویڈش کرونا",
+"pln": "پولش زلوٹی",
+"czk": "چیک کورونا۔",
+"ron": "رومانیہ لیو",
+"mkd": "مقدونیائی دینار",
+"mga": "ملاگاسی ایریری",
+"mwk": "ملاویائی کواچہ"
+},
                             "hi":  {
                                        "cdf":  "कांगोलेस फ़्रैंक",
                                        "all":  "अल्बानियाई लीक",
@@ -12553,7 +13509,16 @@
                                        "uah":  "यूक्रेनी रिव्निया",
                                        "qar":  "कतरी रियाल",
                                        "etb":  "इथियोपियाई बिर्र"
-                                   },
+                                   ,
+"nok": "नॉर्वेजियन क्रोन",
+"sek": "स्वीडिश क्रोना",
+"pln": "पोलिश ज़्लॉटी",
+"czk": "चेक कोरुना",
+"ron": "रोमानियाई ल्यू",
+"mkd": "मैसेडोनियाई दीनार",
+"mga": "मालागासी एरीरी",
+"mwk": "मलावी क्वाचा"
+},
                             "he":  {
                                        "cdf":  "פרנק קונגולזי",
                                        "all":  "לק אלבני",
@@ -12607,7 +13572,16 @@
                                        "uah":  "Hryvnia אוקראינית",
                                        "qar":  "ריאל קטארי",
                                        "etb":  "ביר אתיופי"
-                                   },
+                                   ,
+"nok": "כתר נורבגי",
+"sek": "קרונה שוודית",
+"pln": "זלוטי פולני",
+"czk": "קורונה צ'כית",
+"ron": "לאו רומני",
+"mkd": "דנר מקדוני",
+"mga": "ארית מלגזית",
+"mwk": "קוואצ'ה מלאווית"
+},
                             "ms":  {
                                        "cdf":  "Franc Congo",
                                        "all":  "lek Albania",
@@ -12661,7 +13635,16 @@
                                        "uah":  "Hryvnia Ukraine",
                                        "qar":  "riyal Qatar",
                                        "etb":  "Birr Ethiopia"
-                                   },
+                                   ,
+"nok": "Krone Norway",
+"sek": "Krona Sweden",
+"pln": "Zloty Poland",
+"czk": "koruna Czech",
+"ron": "leu Romania",
+"mkd": "denar Macedonia",
+"mga": "Ariary Malagasy",
+"mwk": "kwacha Malawi"
+},
                             "mr":  {
                                        "cdf":  "काँगोलीज फ्रँक",
                                        "all":  "अल्बेनियन लेक",
@@ -12715,7 +13698,16 @@
                                        "uah":  "युक्रेनियन रिव्निया",
                                        "qar":  "कतारी रियाल",
                                        "etb":  "इथिओपियन बिर"
-                                   },
+                                   ,
+"nok": "नॉर्वेजियन क्रोन",
+"sek": "स्वीडिश क्रोना",
+"pln": "पोलिश झ्लॉटी",
+"czk": "झेक कोरुना",
+"ron": "रोमानियन ल्यू",
+"mkd": "मॅसेडोनियन दिनार",
+"mga": "मालागासी एरियारी",
+"mwk": "मलावियन क्वाचा"
+},
                             "ht":  {
                                        "cdf":  "fran Kongolè",
                                        "all":  "Albanyen lek",
@@ -12769,7 +13761,16 @@
                                        "uah":  "Ukrainian hryvnia",
                                        "qar":  "Qatari riyal",
                                        "etb":  "Etyopyen birr"
-                                   },
+                                   ,
+"nok": "kouwòn Nòvejyen",
+"sek": "Syèd kouwòn",
+"pln": "Polonè zloty",
+"czk": "Tchekoslovaki kouwòn",
+"ron": "Leu Romanian",
+"mkd": "Masedwan denar",
+"mga": "Ariary malgache",
+"mwk": "Malawi kwacha"
+},
                             "mn":  {
                                        "cdf":  "Конго франк",
                                        "all":  "Албани лек",
@@ -12823,7 +13824,16 @@
                                        "uah":  "Украины гривен",
                                        "qar":  "Катарын риал",
                                        "etb":  "Этиопын бирр"
-                                   },
+                                   ,
+"nok": "Норвегийн крон",
+"sek": "Швед крон",
+"pln": "Польшийн злоти",
+"czk": "чех коруна",
+"ron": "Румын лей",
+"mkd": "Македонийн денар",
+"mga": "Малагаси ариари",
+"mwk": "Малави квача"
+},
                             "no":  {
                                        "cdf":  "Kongolesisk franc",
                                        "all":  "Albansk lek",
@@ -12877,7 +13887,16 @@
                                        "uah":  "ukrainsk hryvnia",
                                        "qar":  "Qatarisk riyal",
                                        "etb":  "Etiopisk birr"
-                                   },
+                                   ,
+"nok": "norske kroner",
+"sek": "svenske kroner",
+"pln": "polske zloty",
+"czk": "tsjekkiske koruna",
+"ron": "rumensk leu",
+"mkd": "makedonske denarer",
+"mga": "Madagaskar ariary",
+"mwk": "Malawisk kwacha"
+},
                             "gu":  {
                                        "cdf":  "કોંગી ફ્રેન્ક",
                                        "all":  "અલ્બેનિયન લેક",
@@ -12931,7 +13950,16 @@
                                        "uah":  "યુક્રેનિયન રિવનિયા",
                                        "qar":  "કતારી રિયાલ",
                                        "etb":  "ઇથોપિયન બિર"
-                                   },
+                                   ,
+"nok": "નોર્વેજીયન ક્રોન",
+"sek": "સ્વીડિશ ક્રોના",
+"pln": "પોલિશ ઝ્લોટી",
+"czk": "ચેક કોરુના",
+"ron": "રોમાનિયન લ્યુ",
+"mkd": "મેસેડોનિયન ડેનાર",
+"mga": "માલાગાસી એરીરી",
+"mwk": "માલાવીયન ક્વાચા"
+},
                             "sl":  {
                                        "cdf":  "Kongoški frank",
                                        "all":  "albanski lek",
@@ -12985,7 +14013,16 @@
                                        "uah":  "Ukrajinska grivna",
                                        "qar":  "katarski rial",
                                        "etb":  "etiopski bir"
-                                   },
+                                   ,
+"nok": "Norveška krona",
+"sek": "švedska krona",
+"pln": "poljski zlot",
+"czk": "češka krona",
+"ron": "romunski lev",
+"mkd": "makedonski denar",
+"mga": "Madagaški ariary",
+"mwk": "malavijska kvača"
+},
                             "ps":  {
                                        "cdf":  "کانګولیس فرانک",
                                        "all":  "البانیایی لیک",
@@ -13039,7 +14076,16 @@
                                        "uah":  "د اوکراین هریونیا",
                                        "qar":  "قطري ریال",
                                        "etb":  "ایتوپیا بیر"
-                                   },
+                                   ,
+"nok": "ناروېژي کرون",
+"sek": "سویډني کرونا",
+"pln": "پولنډي زلوټي",
+"czk": "چک کورونا",
+"ron": "رومانیایی لیو",
+"mkd": "مقدونیه دینار",
+"mga": "ملاګاسي اریري",
+"mwk": "مالویان کواچا"
+},
                             "kk":  {
                                        "cdf":  "Конго франкі",
                                        "all":  "Албан лек",
@@ -13093,7 +14139,16 @@
                                        "uah":  "украин гривені",
                                        "qar":  "Катар риалы",
                                        "etb":  "Эфиопиялық бирр"
-                                   },
+                                   ,
+"nok": "Норвегиялық крон",
+"sek": "Швед кронасы",
+"pln": "Поляк злотиясы",
+"czk": "Чех корунасы",
+"ron": "Румын лейі",
+"mkd": "Македония динары",
+"mga": "Малагаси ариары",
+"mwk": "Малави квачасы"
+},
                             "my":  {
                                        "cdf":  "ကွန်ဂိုဖရန့်",
                                        "all":  "Albanian lek",
@@ -13147,7 +14202,16 @@
                                        "uah":  "ယူကရိန်း Hryvnia",
                                        "qar":  "ကာတာရီယယ်",
                                        "etb":  "အီသီယိုးပီးယား birr"
-                                   },
+                                   ,
+"nok": "နော်ဝေခရိုနာ",
+"sek": "ဆွီဒင် ခရိုနာ",
+"pln": "ပိုလန် zloty",
+"czk": "Czech koruna",
+"ron": "ရိုမေးနီးယား leu",
+"mkd": "မက်ဆီဒိုးနီးယား ဒေနာ",
+"mga": "အာလာဂါစီ ariary",
+"mwk": "Malawian kwacha"
+},
                             "uk":  {
                                        "cdf":  "Конголезький франк",
                                        "all":  "албанський лек",
@@ -13201,7 +14265,16 @@
                                        "uah":  "українська гривня",
                                        "qar":  "Катарський ріал",
                                        "etb":  "Ефіопський бир"
-                                   },
+                                   ,
+"nok": "Норвезька крона",
+"sek": "шведська крона",
+"pln": "польський злотий",
+"czk": "чеська крона",
+"ron": "румунський лей",
+"mkd": "Македонський денар",
+"mga": "малагасійський аріарі",
+"mwk": "малавійська квача"
+},
                             "bg":  {
                                        "cdf":  "конгоански франк",
                                        "all":  "албански лек",
@@ -13255,7 +14328,16 @@
                                        "uah":  "украинска гривна",
                                        "qar":  "катарски риал",
                                        "etb":  "Етиопски бир"
-                                   },
+                                   ,
+"nok": "норвежка крона",
+"sek": "шведска крона",
+"pln": "полска злота",
+"czk": "чешка крона",
+"ron": "румънска лея",
+"mkd": "Македонски денар",
+"mga": "Мадагаскарски ариари",
+"mwk": "малавийска квача"
+},
                             "sr":  {
                                        "cdf":  "конгоански франак",
                                        "all":  "албански лек",
@@ -13309,7 +14391,16 @@
                                        "uah":  "украјинска гривна",
                                        "qar":  "катарски ријал",
                                        "etb":  "етиопски бирр"
-                                   },
+                                   ,
+"nok": "норвешка круна",
+"sek": "шведска круна",
+"pln": "пољски злот",
+"czk": "чешка круна",
+"ron": "румунски леу",
+"mkd": "македонски денар",
+"mga": "малагашки аријар",
+"mwk": "малавијска квача"
+},
                             "nl":  {
                                        "cdf":  "Congolese frank",
                                        "all":  "Albanese lek",
@@ -13363,8 +14454,19 @@
                                        "uah":  "Oekraïense hryvnia",
                                        "qar":  "Qatarese riyal",
                                        "etb":  "Ethiopische birr"
-                                   }
-                        },
+                                   ,
+"nok": "Noorse kroon",
+"sek": "Zweedse kroon",
+"pln": "Poolse zloty",
+"czk": "Tsjechische kroon",
+"ron": "Roemeense leu",
+"mkd": "Macedonische denar",
+"mga": "Malagassische ariarium",
+"mwk": "Malawische kwacha"
+}
+                        ,
+"en": {"nok": "Norwegian krone", "sek": "Swedish krona", "pln": "Polish zloty", "czk": "Czech koruna", "ron": "Romanian leu", "mkd": "Macedonian denar", "mga": "Malagasy ariary", "mwk": "Malawian kwacha"}
+},
     "about_update_summary":  {
                                  "sw":  "Mtindo wa UI unaoweza kusomeka ulioboreshwa, maudhui thabiti ya Kuhusu, uwekaji wa mabango unaoweza kusanidiwa, na kadi za maelezo za noti.",
                                  "tr":  "Geliştirilmiş okunabilir kullanıcı arayüzü stili, kompakt Hakkında içeriği, yapılandırılabilir banner yerleşimleri ve banknot bilgi kartları.",

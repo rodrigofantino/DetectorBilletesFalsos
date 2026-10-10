@@ -101,3 +101,4 @@ V.2.005_Corrected banner IDs and added an interstitial after every third daily r
 V.2.007_Completed Argentina banknote recognition and security review metadata
 V.2.035_Added Qatar current riyal banknotes with official QCB images and localized security reviews
 V.2.036_Added Ethiopia current birr banknotes with official NBE images and localized security reviews
+V.2.110_Added 24 banknotes, expanded shared-currency coverage, and completed BRL 200 review data
