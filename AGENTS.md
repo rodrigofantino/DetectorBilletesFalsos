@@ -4,8 +4,8 @@
 # ~/.codex/AGENTS.md
 
 ## Working agreements
-- When a task is large, ambiguous, or parallelizable, explicitly use subagents.
-- Prefer spawning specialized subagents for exploration, review, or isolated implementation work.
+- Use subagents when independent workstreams or material risk make delegation useful.
+- Assign only the specialized roles needed for the task; avoid repeated exploration or review.
 
 ## Purpose
 Act as a senior game-engineer assistant for this repository. Prioritize correctness, maintainability, and minimal diffs.
@@ -13,6 +13,7 @@ We are building **Detector de Billetes Falsos**, an Android App made in 2015 onÂ
 
 ## Session bootstrap (MANDATORY)
 Run this bootstrap only once at the beginning of each new Codex session.
+The primary agent passes relevant design constraints to subagents. Subagents do not repeat the full bootstrap unless their assigned work requires checking a specific document or resolving a conflict.
 
 Bootstrap steps:
 1. Open and read the project design docs:
@@ -152,11 +153,12 @@ Everything else is allowed without asking.
   - **Level 3 has a special perk**.
 
 ## Live task checklist (MANDATORY)
-For any request that requires edits or analysis:
+For any primary-agent request that requires edits or analysis:
 - Create a checklist titled **"Task Progress"** at the top of the response.
 - Break work into 5â€“15 concrete items (file-level or feature-level steps).
 - As you work, update the checklist by marking completed items with `[x]`.
 - The final response must include the checklist with all completed items marked, and any remaining items clearly labeled as blocked or out of scope.
+Subagents return concise findings or a focused patch summary to the primary agent; they do not create separate task checklists.
 
 ### Checklist format (use this)
 - [ ] Step 1 ...
@@ -209,25 +211,21 @@ A task is **risky** if it affects:
 
 ### Mandatory behavior after triage
 - If the task is **trivial**, implement directly with the smallest safe patch.
-- If the task is **medium** or **risky**, do NOT jump straight into implementation.
-- For medium/risky tasks, explicitly spawn/delegate subagents and wait for their requested results before producing the final answer.
-- Use the following default delegation unless the task clearly needs a different split:
-  1. use `godot_explorer` to map ownership, affected files, scenes, nodes, and signals;
-  2. use `godot_reviewer` if there is architecture, regression, persistence, or scene-wiring risk;
-  3. use `godot_worker` to implement the smallest correct patch;
-  4. use `godot_reviewer` for final review.
+- If the task is **medium** or **risky**, identify ownership and regression risks before implementation.
+- Delegate only when there are independent, bounded workstreams or a real review need that improves quality. Do not spawn agents merely because of the triage label.
+- Choose roles according to the task: `godot_explorer` for uncertain ownership, `godot_worker` for isolated implementation, and `godot_reviewer` for material correctness or regression risk. Reuse findings and request one focused review when needed.
+- When agents are delegated, wait for their requested results before the final answer.
 
-### Mandatory delegation prompt line
-For medium/risky tasks, include an explicit delegation instruction in the working prompt, equivalent to:
-- "Spawn/delegate subagents for this task. Use `godot_explorer` for mapping, `godot_worker` for implementation, and `godot_reviewer` for review. Wait for all requested agent results before answering."
+### Delegation prompt
+When delegating, give each agent a bounded question or edit scope and the expected result. Avoid giving two agents the same investigation or asking for a second review without a concrete reason.
 
 ### Reporting
 For every non-trivial task, explicitly report:
 - triage result,
 - why the task is not trivial,
-- which agent roles are being used,
-- what each agent is responsible for,
-- and why delegation is necessary.
+- which agent roles are being used, if any,
+- what each agent is responsible for, if delegated,
+- and why delegation helps, or why a single agent is sufficient.
 
 ### Agent visibility
 When subagents are used, always expose the work split in the response, for example:
@@ -238,7 +236,7 @@ When subagents are used, always expose the work split in the response, for examp
 If the environment exposes agent threads, mention that the user can inspect/switch them with `/agent`.
 
 ### Important limitation
-Treat subagent delegation as mandatory for medium/risky tasks, but only when the environment supports invoking those agents in the current workflow.
+Delegate only when the environment supports invoking agents in the current workflow and the task benefits from it.
 Codex does not spawn subagents automatically unless explicitly instructed to do so.
 
 
@@ -246,7 +244,7 @@ Codex does not spawn subagents automatically unless explicitly instructed to do 
 ## Mandatory agent assignment reporting
 Whenever subagents are used, explicitly report the assignment before or during implementation.
 
-Required format:
+Required format (include only assigned roles):
 - `godot_explorer` -> [what it is mapping]
 - `godot_worker` -> [what it is implementing]
 - `godot_reviewer` -> [what it is reviewing]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PNG to SVG"
+  short_description: "Vectorize PNG images into faithful SVGs"
+  default_prompt: "Convert this PNG into the closest practical SVG, preserving silhouette, transparency, colors, and readable detail."

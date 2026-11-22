@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254">
+  <title>Banknote Security Guide — monochrome app mark</title>
+  <desc>Semantic vector reconstruction of the approved banknote and magnifier; simplified for Android themed icons.</desc>
+  <defs>
+    <mask id="banknote_behind_lens" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+      <rect width="1254" height="1254" fill="white"/>
+      <circle cx="822" cy="606" r="326" fill="black"/>
+      <path d="M1038 849 L1147 1060" fill="none" stroke="black" stroke-width="156" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <g id="banknote" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" mask="url(#banknote_behind_lens)">
+    <path id="banknote_outline" stroke-width="48" d="M104 345 L1003 161 Q1058 150 1070 205 L1163 730 Q1173 780 1124 791 L230 932 Q181 942 170 892 L73 408 Q62 357 104 345 Z"/>
+    <ellipse id="banknote_medallion" cx="493" cy="560" rx="135" ry="218" stroke-width="32" transform="rotate(-12 493 560)"/>
+    <path id="banknote_details" stroke-width="30" d="M173 410 L316 381 M251 836 L458 794"/>
+  </g>
+  <g id="magnifier" fill="none" stroke="white">
+    <path id="magnifier_handle" stroke-width="118" stroke-linecap="round" d="M1038 849 L1147 1060"/>
+    <circle id="magnifier_ring" cx="822" cy="606" r="267" stroke-width="65"/>
+  </g>
+</svg>

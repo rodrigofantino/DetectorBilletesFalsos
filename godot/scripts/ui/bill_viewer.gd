@@ -238,7 +238,7 @@ func _refresh() -> void:
 		_source_label.text = ""
 		_source_button.visible = false
 		_clear_features()
-		_set_artwork(_load_texture("res://assets/ui/appsimplelogo.jpg"))
+		_set_artwork(_load_texture("res://assets/ui/app_icon_512.png"))
 		return
 
 	_title_label.text = AppState.get_note_title(note)

@@ -164,11 +164,12 @@ static func style_button(button: Button, variant: String = "secondary") -> void:
 			button.add_theme_stylebox_override("pressed", _style_box(Color("172238"), COLOR_FOCUS, 16, 2, padding))
 
 
-static func enable_button_text_fit(button: Button, minimum_font_size: int = 18) -> void:
+static func enable_button_text_fit(button: Button, minimum_font_size: int = 18, minimum_font_ratio: float = 0.72) -> void:
 	if button == null or button.has_meta("text_fit_enabled"):
 		return
 	button.set_meta("text_fit_enabled", true)
 	button.set_meta("text_fit_minimum", minimum_font_size)
+	button.set_meta("text_fit_minimum_ratio", minimum_font_ratio)
 	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -181,7 +182,8 @@ static func _fit_button_text(button: Button) -> void:
 	var current_size := button.get_theme_font_size("font_size")
 	var base_size := maxi(current_size, int(button.get_meta("text_fit_base", current_size)))
 	button.set_meta("text_fit_base", base_size)
-	var minimum_size := maxi(int(button.get_meta("text_fit_minimum", 18)), int(round(base_size * 0.72)))
+	var minimum_ratio := float(button.get_meta("text_fit_minimum_ratio", 0.72))
+	var minimum_size := maxi(int(button.get_meta("text_fit_minimum", 18)), int(round(base_size * minimum_ratio)))
 	var stylebox := button.get_theme_stylebox("normal")
 	var available_width := button.size.x - stylebox.get_margin(SIDE_LEFT) - stylebox.get_margin(SIDE_RIGHT)
 	if button.icon != null:

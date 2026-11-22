@@ -73,6 +73,8 @@ func _configure_static_ui() -> void:
 	_analytics_button.pressed.connect(_toggle_analytics)
 	%ExitButton.pressed.connect(_exit_app)
 	for button in _action_buttons:
+		if button == _library_button or button == %CurrencyButton:
+			ScreenBuilder.enable_button_text_fit(button, 1, 0.0)
 		ScreenBuilder.style_button(button, str(button.get_meta("menu_variant", "secondary")))
 		if bool(button.get_meta("play_click", true)):
 			button.pressed.connect(_play_click)
@@ -89,7 +91,7 @@ func _configure_static_ui() -> void:
 
 func _build_remove_ads_button() -> void:
 	%RemoveAdsButton.reparent(_layout_root)
-	_layout_root.move_child(%RemoveAdsButton, _library_button.get_index())
+	_layout_root.move_child(%RemoveAdsButton, %CurrencyButton.get_index())
 	%RemoveAdsButton.set_meta("menu_variant", "primary")
 	%RemoveAdsButton.set_meta("menu_size", "compact")
 	%SettingsGrid.columns = 1
@@ -161,6 +163,9 @@ func _apply_responsive_layout() -> void:
 			font_size = int(round(40.0 * ui_scale))
 		button.custom_minimum_size = Vector2(0, height)
 		button.add_theme_font_size_override("font_size", font_size)
+		if button == _library_button or button == %CurrencyButton:
+			button.set_meta("text_fit_base", font_size)
+			ScreenBuilder._fit_button_text.call_deferred(button)
 	_layout_root.add_theme_constant_override("separation", int(round(18.0 * ui_scale)))
 	for row in _button_rows:
 		row.add_theme_constant_override("h_separation", int(round(14.0 * ui_scale)))

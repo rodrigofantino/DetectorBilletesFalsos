@@ -4,7 +4,7 @@ const DATA_PATH := "res://data/currencyinfo.json"
 const UI_LOCALIZATIONS_PATH := "res://data/ui_localizations.json"
 const COUNTRY_CURRENCY_USAGE_PATH := "res://data/country_currency_usage.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const APP_VERSION := "V.2.110"
+const APP_VERSION := "V.2.111"
 const FALLBACK_LOCALE := "en"
 const SUPPORTED_LOCALES := ["en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant"]
 const LOCALE_DISPLAY_NAMES := {
@@ -56,7 +56,7 @@ const UI_TEXTS := {
 		"resume": "Resume",
 		"menu_uv": "UV detector",
 		"menu_watermark": "Watermark viewer",
-		"menu_currency": "Currency info",
+		"menu_currency": "Discover your banknotes",
 		"menu_about": "About",
 		"menu_remove_ads": "Remove ads",
 		"remove_ads_offer_body": "Enjoy it without ads. One-time purchase.",
@@ -163,7 +163,7 @@ const UI_TEXTS := {
 		"resume": "Reanudar",
 		"menu_uv": "Detector UV",
 		"menu_watermark": "Visor de marca de agua",
-		"menu_currency": "Información de moneda",
+		"menu_currency": "Descubre tus billetes",
 		"menu_about": "Acerca de",
 		"menu_remove_ads": "Quitar anuncios",
 		"remove_ads_offer_body": "Podés disfrutarla sin anuncios. Pago único.",
@@ -270,7 +270,7 @@ const UI_TEXTS := {
 		"resume": "Continuar",
 		"menu_uv": "Detector UV",
 		"menu_watermark": "Visualizador de marca-d'água",
-		"menu_currency": "Informações da moeda",
+		"menu_currency": "Descubra suas cédulas",
 		"menu_about": "Sobre",
 		"menu_remove_ads": "Remover anúncios",
 		"remove_ads_offer_body": "Aproveite o app sem anúncios. Compra única.",
@@ -377,7 +377,7 @@ const UI_TEXTS := {
 		"resume": "继续",
 		"menu_uv": "UV 检测器",
 		"menu_watermark": "水印查看器",
-		"menu_currency": "货币信息",
+		"menu_currency": "探索你的纸币",
 		"menu_about": "关于",
 		"menu_remove_ads": "移除广告",
 		"remove_ads_offer_body": "尽情享受无广告的应用体验。一次性购买。",
