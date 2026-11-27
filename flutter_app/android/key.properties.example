@@ -1,0 +1,6 @@
+# Copy to ignored key.properties. Use the same Play app signing/upload key as
+# the existing app; never commit keys, passwords, or the filled-in file.
+storeFile=C:/absolute/path/to/existing-upload-key.jks
+storePassword=replace-locally
+keyAlias=replace-locally
+keyPassword=replace-locally

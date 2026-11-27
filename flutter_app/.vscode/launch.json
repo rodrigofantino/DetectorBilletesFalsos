@@ -1,0 +1,1 @@
+{"version":"0.2.0","configurations":[{"name":"Android · debug","request":"launch","type":"dart"},{"name":"Android · Firebase local","request":"launch","type":"dart","toolArgs":["--dart-define-from-file=config/local-defines.json"]},{"name":"Web · UI preview","request":"launch","type":"dart","deviceId":"chrome"}]}

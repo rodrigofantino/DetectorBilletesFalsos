@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native vector adaptation of assets/ui/security_mark.svg. No banknote art. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="220dp" android:height="220dp"
+    android:viewportWidth="220" android:viewportHeight="220">
+    <group android:name="engraved_medallion">
+        <path android:fillColor="#073A2C" android:strokeColor="#7FB940"
+            android:strokeWidth="1.5"
+            android:pathData="M110,9 A101,101 0,1 1,110,211 A101,101 0,1 1,110,9" />
+        <path android:fillColor="#00000000" android:strokeColor="#8DCB55"
+            android:strokeAlpha="0.45" android:strokeWidth="1"
+            android:pathData="M110,21 A95,89 0,1 1,110,199 A95,89 0,1 1,110,21 M110,15 A89,95 0,1 1,110,205 A89,95 0,1 1,110,15 M110,26 A84,84 0,1 1,110,194 A84,84 0,1 1,110,26 M110,31 A79,79 0,1 1,110,189 A79,79 0,1 1,110,31 M110,36 A74,74 0,1 1,110,184 A74,74 0,1 1,110,36" />
+    </group>
+    <group android:name="banknote_outline" android:pivotX="110" android:pivotY="110"
+        android:rotation="-4">
+        <path android:fillColor="#00000000" android:strokeColor="#C7F279"
+            android:strokeWidth="8" android:strokeLineJoin="round"
+            android:pathData="M57,77 L163,77 L163,145 L57,145 Z" />
+        <path android:fillColor="#00000000" android:strokeColor="#C7F279"
+            android:strokeWidth="5" android:strokeLineJoin="round"
+            android:pathData="M70,94 Q82,94 82,86 L139,86 Q139,97 151,97 L151,129 Q139,129 139,136 L82,136 Q82,125 70,125 Z" />
+        <path android:fillColor="#00000000" android:strokeColor="#C7F279"
+            android:strokeWidth="6"
+            android:pathData="M110,93 A15,18 0,1 1,110,129 A15,18 0,1 1,110,93" />
+    </group>
+    <path android:name="accent_dot" android:fillColor="#C7F279"
+        android:pathData="M176,26 A10,10 0,1 1,176,46 A10,10 0,1 1,176,26" />
+</vector>

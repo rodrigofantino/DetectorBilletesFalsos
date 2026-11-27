@@ -41,6 +41,7 @@ godot/*.translation
 # Signing / secrets
 keys posibles/
 run_codex_full_permisions.bat
+/.codex/
 *.keystore
 *.jks
 *.p12

@@ -15,6 +15,7 @@ V.2.039_Added Albania current lek banknotes with official Bank of Albania images
 V.2.038_Added Syria current pound banknotes with official CBoS images and localized security reviews
 V.2.037_Added Morocco current dirham banknotes with official Bank Al-Maghrib images and localized security reviews
 V.2.036_Added Ethiopia current birr banknotes with official NBE images and localized security reviews
+V.2.112_Migrated the pre-v3 application to Flutter with a modern design while preserving the catalog and Android integrations
 V.2.035_Added Qatar current riyal banknotes with official QCB images and localized security reviews
 V.2.034_Added Ukraine current hryvnia banknotes with official NBU images and localized security reviews
 V.2.033_Added Serbia current dinar banknotes with official NBS images and localized security reviews

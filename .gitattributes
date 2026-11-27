@@ -17,6 +17,12 @@
 *.properties text eol=lf
 *.gradle text eol=lf
 *.kts text eol=lf
+*.dart text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.lock text eol=lf
+*.svg text eol=lf
+flutter_app/.metadata text eol=lf
 
 *.png binary
 *.jpg binary
@@ -27,3 +33,4 @@
 *.aar binary
 *.apk binary
 *.keystore binary
+flutter_app/assets/bills_runtime/*.svg -text

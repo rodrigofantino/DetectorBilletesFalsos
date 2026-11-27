@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">
+  <defs>
+    <radialGradient id="medallion_shading"><stop stop-color="#225b43"/><stop offset="1" stop-color="#073a2c"/></radialGradient>
+  </defs>
+  <g id="engraved_medallion">
+    <circle cx="110" cy="110" r="101" fill="url(#medallion_shading)" stroke="#7fb940"/>
+    <g id="concentric_security_lines" fill="none" stroke="#8dcb55" stroke-width=".55" opacity=".45">
+      <ellipse cx="110" cy="110" rx="95" ry="89"/><ellipse cx="110" cy="110" rx="89" ry="95"/>
+      <ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(30 110 110)"/><ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(60 110 110)"/>
+      <ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(90 110 110)"/><ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(120 110 110)"/>
+      <ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(150 110 110)"/><ellipse cx="110" cy="110" rx="90" ry="80" transform="rotate(180 110 110)"/>
+      <circle cx="110" cy="110" r="84"/><circle cx="110" cy="110" r="79"/><circle cx="110" cy="110" r="74"/>
+    </g>
+  </g>
+  <g id="banknote_outline" transform="rotate(-4 110 110)" fill="none" stroke="#c7f279" stroke-linejoin="round">
+    <path d="M57 77 H163 V145 H57 Z" stroke-width="8"/>
+    <path d="M70 94 Q82 94 82 86 H139 Q139 97 151 97 V129 Q139 129 139 136 H82 Q82 125 70 125 Z" stroke-width="5"/>
+    <ellipse id="denomination_medallion" cx="110" cy="111" rx="15" ry="18" stroke-width="6"/>
+  </g>
+  <circle id="accent_dot" cx="176" cy="36" r="10" fill="#c7f279"/>
+</svg>
