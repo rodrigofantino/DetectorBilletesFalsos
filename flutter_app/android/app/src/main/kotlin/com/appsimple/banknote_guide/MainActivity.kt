@@ -2,6 +2,7 @@ package com.appsimple.banknote_guide
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.view.WindowManager
 import com.appsimple.billrecognition.BillScanActivity
 import io.flutter.embedding.android.FlutterActivity
@@ -41,6 +42,14 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "readLegacyState" -> result.success(readLegacyState())
+                    "readTesterAccessCode" -> {
+                        val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+                        val token = if (debug) runCatching {
+                            val path = File(noBackupFilesDir, "ai-tester-access")
+                            if (path.length() in 20..128) path.readText().trim() else null
+                        }.getOrNull() else null
+                        result.success(token?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{20,128}")) })
+                    }
                     else -> result.notImplemented()
                 }
             }

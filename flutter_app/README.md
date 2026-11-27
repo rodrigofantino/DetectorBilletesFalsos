@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.112** (Android versionCode **2112**). El número supera
+La versión Flutter es **2.113** (Android versionCode **2113**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.112.0+2112`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.113.0+2113`.
 
 ## Abrir en VS Code
 

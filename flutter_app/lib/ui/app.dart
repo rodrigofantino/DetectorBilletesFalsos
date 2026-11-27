@@ -9,6 +9,8 @@ import '../services/platform_services.dart';
 import '../services/click_sound.dart';
 import 'screens.dart';
 
+const appDisplayName = 'Fake Banknote Detector';
+
 class BanknoteApp extends StatelessWidget {
   const BanknoteApp({super.key, required this.model, required this.services});
   final AppModel model;
@@ -22,7 +24,7 @@ class BanknoteApp extends StatelessWidget {
       services: services,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: model.t('app_title'),
+        title: appDisplayName,
         locale: _materialLocale(model.locale),
         supportedLocales: [
           for (final locale in model.catalog.supportedLocales)

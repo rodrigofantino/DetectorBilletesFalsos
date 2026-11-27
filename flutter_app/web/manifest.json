@@ -1,6 +1,6 @@
 {
-    "name": "Banknote Security Guide",
-    "short_name": "Banknote Guide",
+    "name": "Fake Banknote Detector",
+    "short_name": "Fake Banknote Detector",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#062821",

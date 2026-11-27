@@ -10,6 +10,7 @@ import '../core/catalog.dart';
 import '../services/platform_services.dart';
 import '../services/app_banner.dart';
 import 'app.dart';
+import 'ai_review.dart';
 import 'security_lines.dart';
 
 class PageFrame extends StatefulWidget {
@@ -116,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
           });
         }
         return PageFrame(
-          title: m.t('app_title'),
+          title: appDisplayName,
           screen: 'main_menu',
           placement: 'main_menu',
           actions: [
@@ -127,6 +128,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
           children: [
+            FilledButton.icon(
+              onPressed: () => openScreen(context, const AiReviewScreen()),
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(
+                m.locale == 'es' ? 'Analizar con IA' : 'Analyze with AI',
+              ),
+            ),
             const SizedBox(height: 16),
             Text(
               m.t('menu_subtitle'),
@@ -184,6 +192,22 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            Card(
+              color: const Color(0xff123e33),
+              child: ListTile(
+                minTileHeight: 144,
+                contentPadding: const EdgeInsets.all(24),
+                leading: const Icon(Icons.public_rounded, size: 36),
+                title: Text(
+                  m.t('menu_currency'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                subtitle: Text(m.t('country_hint')),
+                trailing: const Icon(Icons.arrow_forward_rounded),
+                onTap: () => openScreen(context, const CatalogScreen()),
+              ),
+            ),
+            const SizedBox(height: 16),
             SectionLabel(m.t('menu_quick_tools')),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,25 +236,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            ActionTile(
-              title: m.t('menu_currency'),
-              subtitle: m.t('country_hint'),
-              icon: Icons.public_rounded,
-              onTap: () => openScreen(context, const CatalogScreen()),
-            ),
-            if (!s.adsRemoved)
-              TextButton.icon(
+            if (!s.adsRemoved) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
                 onPressed: s.buyRemoveAds,
-                icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
+                  textStyle: Theme.of(context).textTheme.titleMedium,
+                ),
+                icon: const Icon(Icons.auto_awesome_outlined),
                 label: Text(
-                  '${m.t('menu_remove_ads')}${s.productPrice == null ? '' : ' · ${s.productPrice}'}',
+                  m.locale == 'es'
+                      ? 'Suscribite y quitá los anuncios'
+                      : 'Subscribe and remove ads',
                 ),
               ),
-            ActionTile(
-              title: m.t('menu_library'),
-              icon: Icons.bookmarks_outlined,
-              onTap: () => openScreen(context, const LibraryScreen()),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                '${m.locale == 'es' ? 'Pago único' : 'One-time purchase'}'
+                '${s.productPrice == null ? '' : ' · ${s.productPrice}'}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ],
         );
       },
@@ -1350,6 +1378,11 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.star_outline_rounded,
             onTap: scope.services.requestReview,
           ),
+          ActionTile(
+            title: m.t('menu_library'),
+            icon: Icons.bookmarks_outlined,
+            onTap: () => openScreen(context, const LibraryScreen()),
+          ),
           if (scope.services.analyticsAvailable)
             SwitchListTile(
               value: scope.services.analyticsConsent ?? false,
@@ -1366,7 +1399,7 @@ class SettingsScreen extends StatelessWidget {
           SectionLabel(m.t('about_title')),
           Text(m.t('about_body')),
           const SizedBox(height: 12),
-          Text(formatText(m.t('about_version_label'), ['2.112'])),
+          Text(formatText(m.t('about_version_label'), ['2.113'])),
         ],
       ),
     );

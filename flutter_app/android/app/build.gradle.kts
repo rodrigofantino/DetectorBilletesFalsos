@@ -33,7 +33,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         // Keep the public three-decimal release number while pubspec uses SemVer.
-        versionName = "2.112"
+        versionName = "2.113"
     }
 
     signingConfigs {
@@ -46,6 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.environmentVariable("DBF_SIDE_BY_SIDE_DEBUG").orNull == "1") {
+                applicationIdSuffix = ".beta"
+            }
+        }
         release {
             if (signingFile.exists()) signingConfig = signingConfigs.getByName("release")
         }
