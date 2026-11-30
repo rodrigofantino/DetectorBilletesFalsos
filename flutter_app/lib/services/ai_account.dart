@@ -29,6 +29,12 @@ class AiAccount {
 
   static Future<FirebaseAuth> get auth => _initialization ??= _initializeAuth();
 
+  static Future<bool> hasSession() async {
+    if (endpoint.isEmpty) return false;
+    final session = await auth;
+    return await session.authStateChanges().first != null;
+  }
+
   static Future<FirebaseAuth> _initializeAuth() async {
     if (_authOptions.isEmpty) {
       throw const FormatException('auth_not_configured');

@@ -14,10 +14,23 @@ import 'screens.dart';
 
 const appDisplayName = 'Fake Banknote Detector';
 
+abstract final class FeatureIcons {
+  static const guidedReviewAsset = 'assets/ui/security_mark.svg';
+  static const aiAnalysis = Icons.auto_awesome_rounded;
+  static const catalog = Icons.library_books_rounded;
+}
+
 class BanknoteApp extends StatelessWidget {
-  const BanknoteApp({super.key, required this.model, required this.services});
+  const BanknoteApp({
+    super.key,
+    required this.model,
+    required this.services,
+    this.restoreAccountSession = AiAccount.hasSession,
+  });
+
   final AppModel model;
   final PlatformServices services;
+  final Future<bool> Function() restoreAccountSession;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -41,7 +54,7 @@ class BanknoteApp extends StatelessWidget {
               : TextDirection.ltr,
           child: child!,
         ),
-        home: const _AccountWelcome(),
+        home: _AccountWelcome(restoreAccountSession: restoreAccountSession),
       ),
     ),
   );
@@ -59,20 +72,39 @@ class BanknoteApp extends StatelessWidget {
 }
 
 class _AccountWelcome extends StatefulWidget {
-  const _AccountWelcome();
+  const _AccountWelcome({required this.restoreAccountSession});
+
+  final Future<bool> Function() restoreAccountSession;
 
   @override
   State<_AccountWelcome> createState() => _AccountWelcomeState();
 }
 
 class _AccountWelcomeState extends State<_AccountWelcome> {
-  static const _seenKey = 'account_onboarding_seen';
-  bool completed = false;
+  static const _sessionRestoreTimeout = Duration(seconds: 8);
+  bool? _showHome;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreSession());
+  }
+
+  Future<void> _restoreSession() async {
+    bool signedIn;
+    try {
+      signedIn = await widget.restoreAccountSession().timeout(
+        _sessionRestoreTimeout,
+      );
+    } catch (_) {
+      signedIn = false;
+    }
+    if (mounted) setState(() => _showHome = signedIn);
+  }
 
   void _finish() {
     if (!mounted) return;
-    unawaited(AppScope.of(context).model.prefs.setBool(_seenKey, true));
-    setState(() => completed = true);
+    setState(() => _showHome = true);
   }
 
   Future<void> _openSignIn() async {
@@ -93,10 +125,10 @@ class _AccountWelcomeState extends State<_AccountWelcome> {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = AppScope.of(context).model.prefs;
-    if (completed || prefs.getBool(_seenKey) == true) {
-      return const HomeScreen();
+    if (_showHome == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_showHome == true) return const HomeScreen();
     return OnboardingScreen(
       onDone: _finish,
       onSignIn: AiAccount.endpoint.isEmpty ? null : _openSignIn,

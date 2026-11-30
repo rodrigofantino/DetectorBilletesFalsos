@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:banknote_guide/core/app_model.dart';
 import 'package:banknote_guide/core/catalog.dart';
 import 'package:banknote_guide/services/platform_services.dart';
@@ -32,49 +34,132 @@ void main() {
     services = PlatformServices(prefs);
   });
 
-  testWidgets('Onboarding explains three features and remembers completion', (
+  BanknoteApp signedInApp() => BanknoteApp(
+    model: model,
+    services: services,
+    restoreAccountSession: () async => true,
+  );
+
+  testWidgets('Restored session opens home without showing onboarding', (
     tester,
   ) async {
-    await model.prefs.remove('account_onboarding_seen');
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final app = BanknoteApp(model: model, services: services);
-    await tester.pumpWidget(app);
+    final restoration = Completer<bool>();
+    await tester.pumpWidget(
+      BanknoteApp(
+        model: model,
+        services: services,
+        restoreAccountSession: () => restoration.future,
+      ),
+    );
+    expect(find.byType(HomeScreen), findsNothing);
+    expect(
+      find.text('¿Qué mirarías si un billete te genera dudas?'),
+      findsNothing,
+    );
+    restoration.complete(true);
     await tester.pumpAndSettle();
-    final progress = find.bySemanticsLabel('Progreso de la introducción');
-    expect(tester.getSemantics(progress).value, '1 de 3');
-    expect(find.text('Revisión asistida'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(
+      find.text('¿Qué mirarías si un billete te genera dudas?'),
+      findsNothing,
+    );
+  });
 
-    await tester.tap(find.text('Siguiente'));
+  testWidgets('Failed session restoration permits guest access', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      BanknoteApp(
+        model: model,
+        services: services,
+        restoreAccountSession: () async => throw StateError('offline'),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(tester.getSemantics(progress).value, '2 de 3');
-    expect(find.text('Análisis automático con IA'), findsOneWidget);
-
-    await tester.drag(find.byType(PageView), const Offset(-250, 0));
-    await tester.pumpAndSettle();
-    expect(tester.getSemantics(progress).value, '3 de 3');
-    expect(find.text('Catálogo y herramientas'), findsOneWidget);
-    expect(find.text(model.t('menu_uv')), findsOneWidget);
-    expect(find.text(model.t('menu_watermark')), findsOneWidget);
-
-    await tester.tap(find.text('Atrás'));
-    await tester.pumpAndSettle();
-    expect(tester.getSemantics(progress).value, '2 de 3');
-
     await tester.tap(find.text('Saltar'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(model.prefs.getBool('account_onboarding_seen'), isTrue);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(app);
-    await tester.pumpAndSettle();
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Onboarding opens when signed out and skips only for this launch',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = BanknoteApp(
+        model: model,
+        services: services,
+        restoreAccountSession: () async => false,
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      final progress = find.bySemanticsLabel('Progreso de la introducción');
+      expect(tester.getSemantics(progress).value, '1 de 4');
+      expect(
+        find.text('¿Qué mirarías si un billete te genera dudas?'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+      expect(find.text('Atrás'), findsNothing);
+      final hookDescription = find.textContaining('Te ayudamos a entender');
+      await tester.ensureVisible(hookDescription);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(PageView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomRight(hookDescription).dy,
+        lessThan(tester.getBottomRight(find.byType(PageView)).dy),
+      );
+
+      await tester.runAsync(() => model.setLocale('ar'));
+      await tester.pumpAndSettle();
+      final arabicTitle = find.text(
+        'ما الذي ستفحصه إذا ساورك الشك بشأن ورقة نقدية؟',
+      );
+      expect(arabicTitle, findsOneWidget);
+      expect(Directionality.of(tester.element(arabicTitle)), TextDirection.rtl);
+      await tester.runAsync(() => model.setLocale('es'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(progress).value, '2 de 4');
+      expect(find.text('Revisión asistida'), findsOneWidget);
+      expect(find.byType(SvgPicture), findsOneWidget);
+
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(progress).value, '3 de 4');
+      expect(find.text('Análisis automático con IA'), findsOneWidget);
+      expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
+
+      await tester.drag(find.byType(PageView), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(progress).value, '4 de 4');
+      expect(find.text('Catálogo y herramientas'), findsOneWidget);
+      expect(find.byIcon(Icons.library_books_rounded), findsOneWidget);
+      expect(find.text(model.t('menu_uv')), findsOneWidget);
+      expect(find.text(model.t('menu_watermark')), findsOneWidget);
+
+      await tester.tap(find.text('Atrás'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(progress).value, '3 de 4');
+
+      await tester.tap(find.text('Saltar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(model.prefs.getBool('account_onboarding_seen'), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(progress).value, '1 de 4');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Quick tools have equal tap targets with wrapped labels', (
     tester,
@@ -85,7 +170,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(BanknoteApp(model: model, services: services));
+    await tester.pumpWidget(signedInApp());
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text(model.t('menu_watermark')), 200);
     await tester.pumpAndSettle();
 
@@ -114,7 +200,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(BanknoteApp(model: model, services: services));
+    await tester.pumpWidget(signedInApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Revisión manual'));
     await tester.pumpAndSettle();
@@ -162,7 +248,7 @@ void main() {
     ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      await tester.pumpWidget(BanknoteApp(model: model, services: services));
+      await tester.pumpWidget(signedInApp());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
@@ -218,12 +304,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      RepaintBoundary(
-        key: const Key('capture'),
-        child: BanknoteApp(model: model, services: services),
-      ),
+      RepaintBoundary(key: const Key('capture'), child: signedInApp()),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Suscribite y quitá los anuncios'), findsNothing);
+    expect(find.text('Pago único'), findsNothing);
     await expectLater(
       find.byKey(const Key('capture')),
       matchesGoldenFile('goldens/home.png'),
@@ -231,6 +316,30 @@ void main() {
     await tester.tap(find.text('Análisis con IA'));
     await tester.pumpAndSettle();
     expect(find.text('Analizar con IA'), findsOneWidget);
+  });
+
+  testWidgets('Settings shows one recovery row and links to AI subscription', (
+    tester,
+  ) async {
+    await tester.pumpWidget(signedInApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(model.t('menu_more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Recuperar compras'), findsOneWidget);
+    expect(find.text('Google Play · ↻'), findsNothing);
+    await tester.tap(
+      find.text(
+        'Suscribite para tener análisis ilimitados con IA y quitar anuncios',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Analizar con IA'), findsOneWidget);
+    expect(
+      find.text(
+        'Todavía no está disponible la suscripción de análisis ilimitados con IA y sin anuncios.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

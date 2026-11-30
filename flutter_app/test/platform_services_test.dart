@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:banknote_guide/services/platform_services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -52,22 +54,6 @@ void main() {
   });
 
   test(
-    'repeated identical purchase failures remain distinct UI events',
-    () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      SharedPreferences.setMockInitialValues({});
-      final service = PlatformServices(await SharedPreferences.getInstance());
-      await service.buyRemoveAds();
-      final firstSequence = service.messageSequence;
-      expect(service.messageKey, 'purchase_unavailable');
-      await service.buyRemoveAds();
-      expect(service.messageKey, 'purchase_unavailable');
-      expect(service.messageSequence, firstSequence + 1);
-      service.dispose();
-    },
-  );
-
-  test(
     'cached entitlement and consent survive unavailable preview platforms',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -78,12 +64,61 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final service = PlatformServices(prefs);
       await service.initialize();
-      await service.restorePurchases();
+      expect(
+        await service.restorePurchases(),
+        PurchaseRestoreResult.unavailable,
+      );
       expect(service.adsRemoved, isTrue);
       expect(service.analyticsConsent, isFalse);
-      expect(service.billingAvailable, isFalse);
+      expect(service.hasPurchaseStore, isFalse);
       expect(await service.scan('es'), {'status': 'unavailable', 'text': ''});
       service.dispose();
+    },
+  );
+
+  test(
+    'iOS restore syncs the store once and preserves legacy entitlement',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      SharedPreferences.setMockInitialValues({'purchase_remove_ads': true});
+      final prefs = await SharedPreferences.getInstance();
+      final service = PlatformServices(prefs);
+      addTearDown(service.dispose);
+
+      const prefix =
+          'dev.flutter.pigeon.in_app_purchase_storekit.InAppPurchase2API';
+      const availability = BasicMessageChannel<Object?>(
+        '$prefix.canMakePayments',
+        StandardMessageCodec(),
+      );
+      const restore = BasicMessageChannel<Object?>(
+        '$prefix.restorePurchases',
+        StandardMessageCodec(),
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final response = Completer<Object?>();
+      var calls = 0;
+      messenger.setMockDecodedMessageHandler(availability, (_) async => [true]);
+      messenger.setMockDecodedMessageHandler(restore, (_) {
+        calls++;
+        return response.future;
+      });
+      addTearDown(() {
+        messenger.setMockDecodedMessageHandler(availability, null);
+        messenger.setMockDecodedMessageHandler(restore, null);
+      });
+
+      final first = service.restorePurchases();
+      final next = service.restorePurchases();
+      expect(service.restoringPurchases, isTrue);
+      response.complete([null]);
+      expect(await first, PurchaseRestoreResult.noAppStoreProducts);
+      expect(await next, PurchaseRestoreResult.noAppStoreProducts);
+      expect(calls, 1);
+      expect(service.restoringPurchases, isFalse);
+      expect(service.adsRemoved, isTrue);
+      expect(prefs.getBool('purchase_remove_ads'), isTrue);
     },
   );
 

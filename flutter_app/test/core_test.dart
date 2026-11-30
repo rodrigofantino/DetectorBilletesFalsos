@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:banknote_guide/core/app_model.dart';
 import 'package:banknote_guide/core/catalog.dart';
 import 'package:banknote_guide/core/review_session.dart';
+import 'package:banknote_guide/ui/onboarding_intro.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -62,6 +63,15 @@ void main() {
           }
         }
       }
+    }
+  });
+
+  test('onboarding introduction covers every active locale', () {
+    expect(onboardingIntros.keys, unorderedEquals(catalog.supportedLocales));
+    expect(catalog.countries.length, greaterThan(100));
+    for (final MapEntry(:key, :value) in onboardingIntros.entries) {
+      expect(value.title.trim(), isNotEmpty, reason: key);
+      expect(value.description.trim(), isNotEmpty, reason: key);
     }
   });
 

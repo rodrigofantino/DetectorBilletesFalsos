@@ -12,8 +12,10 @@ import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+enum PurchaseRestoreResult { restored, none, noAppStoreProducts, unavailable }
+
 /// Android integrations retained from the 2.108 application. Preview platforms
-/// deliberately keep working without Android advertising, camera, or billing.
+/// deliberately keep working without Android advertising or camera.
 class PlatformServices extends ChangeNotifier {
   PlatformServices(this.prefs) {
     adsRemoved = prefs.getBool('purchase_remove_ads') ?? false;
@@ -58,14 +60,12 @@ class PlatformServices extends ChangeNotifier {
 
   final SharedPreferences prefs;
   bool adsRemoved = false;
-  bool billingAvailable = false;
   bool adsInitialized = false;
   bool analyticsAvailable = false;
   bool? analyticsConsent;
-  String? productPrice;
   String? messageKey;
   int messageSequence = 0;
-  ProductDetails? _product;
+  Future<PurchaseRestoreResult>? _purchaseRestore;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   InterstitialAd? _interstitial;
   FirebaseAnalytics? _analytics;
@@ -76,6 +76,11 @@ class PlatformServices extends ChangeNotifier {
 
   bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool get hasPurchaseStore =>
+      isAndroid || (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+
+  bool get restoringPurchases => _purchaseRestore != null;
 
   static Future<Map<String, String>> readLegacyState() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return {};
@@ -109,50 +114,45 @@ class PlatformServices extends ChangeNotifier {
 
   Future<void> _initializeBilling() async {
     try {
-      final store = InAppPurchase.instance;
-      if (!await store.isAvailable()) return;
-      final response = await store.queryProductDetails({productId});
-      if (response.error == null && response.productDetails.isNotEmpty) {
-        _product = response.productDetails.first;
-        productPrice = _product!.price;
-        billingAvailable = true;
+      if (!await InAppPurchase.instance.isAvailable()) return;
+      if (await restorePurchases() == PurchaseRestoreResult.unavailable) {
+        _message('purchase_unavailable');
       }
-      await restorePurchases();
     } catch (_) {
       // A store/network failure must preserve the locally cached entitlement.
-      billingAvailable = false;
     }
   }
 
-  Future<void> buyRemoveAds() async {
-    if (adsRemoved) {
-      _message('ads_removed');
-      return;
-    }
-    if (!isAndroid || !billingAvailable || _product == null) {
-      _message('purchase_unavailable');
-      return;
-    }
+  Future<PurchaseRestoreResult> restorePurchases() async {
+    final pending = _purchaseRestore;
+    if (pending != null) return pending;
+    final restore = _restorePurchases();
+    _purchaseRestore = restore;
+    _notify();
     try {
-      final started = await InAppPurchase.instance.buyNonConsumable(
-        purchaseParam: PurchaseParam(productDetails: _product!),
-      );
-      if (!started) _message('purchase_failed');
-    } catch (_) {
-      _message('purchase_failed');
+      return await restore;
+    } finally {
+      _purchaseRestore = null;
+      _notify();
     }
   }
 
-  Future<void> restorePurchases() async {
-    if (!isAndroid) return;
+  Future<PurchaseRestoreResult> _restorePurchases() async {
+    if (!hasPurchaseStore) return PurchaseRestoreResult.unavailable;
     try {
-      final addition = InAppPurchase.instance
+      final store = InAppPurchase.instance;
+      if (!isAndroid) {
+        if (!await store.isAvailable()) {
+          return PurchaseRestoreResult.unavailable;
+        }
+        await store.restorePurchases();
+        // There is no App Store SKU in this build to verify or grant.
+        return PurchaseRestoreResult.noAppStoreProducts;
+      }
+      final addition = store
           .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
       final response = await addition.queryPastPurchases();
-      if (response.error != null) {
-        _message('purchase_unavailable');
-        return;
-      }
+      if (response.error != null) return PurchaseRestoreResult.unavailable;
       // An authoritative successful query, unlike an empty restore event, can
       // clear an entitlement revoked/refunded in Play. Pending is never owned.
       final owned = response.pastPurchases.any(
@@ -162,13 +162,19 @@ class PlatformServices extends ChangeNotifier {
                 purchase.status == PurchaseStatus.restored),
       );
       await _setAdsRemoved(owned);
-      await _handlePurchases(response.pastPurchases);
+      await _handlePurchases(response.pastPurchases, announceRestore: false);
+      return owned
+          ? PurchaseRestoreResult.restored
+          : PurchaseRestoreResult.none;
     } catch (_) {
-      _message('purchase_unavailable');
+      return PurchaseRestoreResult.unavailable;
     }
   }
 
-  Future<void> _handlePurchases(List<PurchaseDetails> purchases) async {
+  Future<void> _handlePurchases(
+    List<PurchaseDetails> purchases, {
+    bool announceRestore = true,
+  }) async {
     for (final purchase in purchases) {
       if (purchase.productID != productId) continue;
       switch (purchase.status) {
@@ -187,7 +193,7 @@ class PlatformServices extends ChangeNotifier {
               continue;
             }
           }
-          _message('ads_removed');
+          if (announceRestore) _message('ads_removed');
           break;
         case PurchaseStatus.error:
           _message('purchase_failed');

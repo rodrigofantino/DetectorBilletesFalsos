@@ -23,6 +23,4 @@
             android:strokeWidth="6"
             android:pathData="M110,93 A15,18 0,1 1,110,129 A15,18 0,1 1,110,93" />
     </group>
-    <path android:name="accent_dot" android:fillColor="#C7F279"
-        android:pathData="M176,26 A10,10 0,1 1,176,46 A10,10 0,1 1,176,26" />
 </vector>

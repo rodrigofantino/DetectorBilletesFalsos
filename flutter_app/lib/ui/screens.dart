@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(
                     children: [
                       SvgPicture.asset(
-                        'assets/ui/security_mark.svg',
+                        FeatureIcons.guidedReviewAsset,
                         width: 76,
                       ),
                       const SizedBox(width: 16),
@@ -203,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListTile(
                 contentPadding: const EdgeInsets.all(24),
                 leading: const Icon(
-                  Icons.document_scanner_outlined,
+                  FeatureIcons.aiAnalysis,
                   color: Color(0xffc6f36c),
                   size: 36,
                 ),
@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListTile(
                 minTileHeight: 144,
                 contentPadding: const EdgeInsets.all(24),
-                leading: const Icon(Icons.public_rounded, size: 36),
+                leading: const Icon(FeatureIcons.catalog, size: 36),
                 title: Text(
                   m.t('menu_currency'),
                   style: Theme.of(context).textTheme.headlineSmall,
@@ -268,30 +268,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            if (!s.adsRemoved) ...[
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                onPressed: s.buyRemoveAds,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  textStyle: Theme.of(context).textTheme.titleMedium,
-                ),
-                icon: const Icon(Icons.auto_awesome_outlined),
-                label: Text(
-                  m.locale == 'es'
-                      ? 'Suscribite y quitá los anuncios'
-                      : 'Subscribe and remove ads',
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${m.locale == 'es' ? 'Pago único' : 'One-time purchase'}'
-                '${s.productPrice == null ? '' : ' · ${s.productPrice}'}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
           ],
         );
       },
@@ -377,7 +353,7 @@ class ActionTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
@@ -883,7 +859,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 .track('review_started', {'path': 'manual'});
             openScreen(context, const CatalogScreen(selectForReview: true));
           },
-          icon: const Icon(Icons.public_outlined),
+          icon: const Icon(FeatureIcons.catalog),
           label: Text(m.t('review_manual_option')),
         ),
         if (status != null)
@@ -1401,18 +1377,28 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           ActionTile(
-            title: m.t('menu_remove_ads'),
-            subtitle: scope.services.adsRemoved
-                ? m.t('ads_removed')
-                : scope.services.productPrice,
-            icon: Icons.auto_awesome_outlined,
-            onTap: scope.services.buyRemoveAds,
+            title: m.locale == 'es'
+                ? 'Suscribite para tener análisis ilimitados con IA y quitar anuncios'
+                : 'Subscribe for unlimited AI analysis and remove ads',
+            subtitle: m.locale == 'es'
+                ? 'Todavía no disponible'
+                : 'Not available yet',
+            icon: FeatureIcons.aiAnalysis,
+            onTap: () => openScreen(
+              context,
+              const AiReviewScreen(autoStartAfterSignIn: false),
+            ),
           ),
-          TextButton.icon(
-            onPressed: scope.services.restorePurchases,
-            icon: const Icon(Icons.restore),
-            label: const Text('Google Play · ↻'),
-          ),
+          if (scope.services.hasPurchaseStore)
+            ActionTile(
+              title: m.locale == 'es'
+                  ? 'Recuperar compras'
+                  : 'Restore purchases',
+              icon: Icons.restore,
+              onTap: scope.services.restoringPurchases
+                  ? null
+                  : () => _restorePurchases(context),
+            ),
           ActionTile(
             title: m.t('rate_this_app'),
             icon: Icons.star_outline_rounded,
@@ -1439,10 +1425,36 @@ class SettingsScreen extends StatelessWidget {
           SectionLabel(m.t('about_title')),
           Text(m.t('about_body')),
           const SizedBox(height: 12),
-          Text(formatText(m.t('about_version_label'), ['2.113'])),
+          Text(formatText(m.t('about_version_label'), ['2.115'])),
         ],
       ),
     );
+  }
+
+  Future<void> _restorePurchases(BuildContext context) async {
+    final scope = AppScope.of(context);
+    if (scope.services.restoringPurchases) return;
+    final status = await scope.services.restorePurchases();
+    if (!context.mounted) return;
+    final spanish = scope.model.locale == 'es';
+    final message = switch (status) {
+      PurchaseRestoreResult.restored =>
+        spanish ? 'Compras recuperadas.' : 'Purchases restored.',
+      PurchaseRestoreResult.none =>
+        spanish
+            ? 'No se encontraron compras para recuperar.'
+            : 'No purchases were found to restore.',
+      PurchaseRestoreResult.noAppStoreProducts =>
+        spanish
+            ? 'Esta versión no tiene compras de App Store para recuperar.'
+            : 'This version has no App Store purchases to restore.',
+      PurchaseRestoreResult.unavailable =>
+        spanish
+            ? 'No se pudo conectar con la tienda. Volvé a intentar.'
+            : 'Could not connect to the store. Try again.',
+    };
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _language(BuildContext context) async {

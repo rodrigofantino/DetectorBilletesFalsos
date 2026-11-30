@@ -1,10 +1,11 @@
 # Estado de los pendientes
 
 - [x] Configurar Sign in with Apple en Apple Developer y Firebase. El enlace generado por Firebase abre la pantalla de inicio de Apple con el Services ID y la URL de retorno configurados.
-- [ ] Probar inicio, revocación y eliminación con una cuenta Apple descartable. La actualización de prueba está instalada en el iPhone con el botón habilitado para esa compilación. El botón sigue oculto en la configuración normal.
-- [ ] Terminar la prueba en el iPhone. Se confirmó el acceso con Google, la aparición de dos créditos de bienvenida en su momento y la lectura del saldo editado de 49. Falta confirmar el historial en el dispositivo.
-- [ ] Probar la eliminación con una cuenta real de prueba. Las pruebas automatizadas confirman que se borran el saldo y los informes.
-- [ ] Verificar la recuperación de saldo e historial con la misma cuenta en el simulador iPhone 17 abierto en la Mac. El backend ya se probó con dos sesiones del mismo UID.
+- [x] Probar el inicio de sesión con Apple en el iPhone. La compilación de prueba tiene el botón habilitado. El botón sigue oculto en la configuración normal.
+- [x] Confirmar el acceso con Google, los créditos de bienvenida, la lectura del saldo y el historial en el iPhone.
+- [x] Probar la eliminación de cuenta desde la app. Las pruebas automatizadas confirman que se borran el saldo y los informes.
+- [ ] Confirmar en Apple que el acceso de la app se revoca al eliminar la cuenta.
+- [x] Verificar que el saldo y el historial se recuperan al usar la misma cuenta en distintos dispositivos.
 - [x] Pedir frente, dorso y contraluz antes de identificar y analizar.
 - [x] Quitar del informe el botón de agregar contraluz.
 - [x] Buscar el número de serie en las demás fotos si el frente no permite leerlo.
@@ -17,7 +18,8 @@
 - [ ] Probar Google Sign-In con una instalación de Android firmada con ese certificado. Se compiló el APK x86_64, pero el emulador Android quedó fuera de línea en dos arranques.
 - [x] Publicar la [página de solicitud de eliminación](https://fake-bill-detector-account-deletion.rainycicada64.chatgpt.site/) y verificar el acceso público.
 - [x] Igualar las dimensiones de Detector UV y Visor de marca de agua con texto largo.
-- [x] Rediseñar el onboarding en tres pantallas con indicadores y navegación por botones o deslizamiento.
+- [x] Rediseñar el onboarding con indicadores y navegación por botones o deslizamiento.
+- [x] Abrir el onboarding con «¿Qué mirarías si un billete te genera dudas?» y presentar la guía de la app en la primera de cuatro pantallas.
 - [x] Explicar en el onboarding la revisión asistida, el catálogo, el análisis con IA y los dos visores.
 - [x] Mostrar progreso circular durante la identificación con IA.
 - [x] Mostrar «Autenticidad según lo observado» en el informe de IA.

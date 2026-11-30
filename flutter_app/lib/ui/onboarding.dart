@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'app.dart';
+import 'onboarding_intro.dart';
 import 'security_lines.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -41,9 +42,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final model = AppScope.of(context).model;
     final theme = Theme.of(context);
     final spanish = model.locale == 'es';
+    final intro = onboardingIntros[model.locale] ?? onboardingIntros['en']!;
     String label(String es, String en) => spanish ? es : en;
 
     final pages = [
+      _OnboardingPage(
+        title: intro.title,
+        description: intro.description,
+        icon: Icons.search_rounded,
+        accent: const Color(0xffc6f36c),
+      ),
       _OnboardingPage(
         title: spanish ? 'Revisión asistida' : model.t('menu_guided_review'),
         description: spanish
@@ -57,7 +65,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           'Fotografiá el frente, el dorso y el billete a contraluz. La IA identifica el billete y genera un informe de las medidas visibles.',
           'Photograph the front, the back and the note held up to a light. AI identifies the note and reports on visible security features.',
         ),
-        icon: Icons.document_scanner_outlined,
+        icon: FeatureIcons.aiAnalysis,
         accent: const Color(0xff7de9cc),
       ),
       _OnboardingPage(
@@ -66,7 +74,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           'Consultá imágenes y medidas de seguridad de billetes de distintos países. Usá la luz violeta como referencia visual y el visor de marca de agua como fondo luminoso.',
           'Browse banknote images and security features from different countries. Use the violet light as a visual aid and the watermark viewer as a backlight.',
         ),
-        icon: Icons.public_rounded,
+        icon: FeatureIcons.catalog,
         accent: const Color(0xffd9c5ff),
         tools: [
           (Icons.flare_rounded, model.t('menu_uv')),
@@ -221,11 +229,25 @@ class _OnboardingPage extends StatelessWidget {
                     Center(
                       child: icon == null
                           ? SvgPicture.asset(
-                              'assets/ui/security_mark.svg',
+                              FeatureIcons.guidedReviewAsset,
                               height: (constraints.maxHeight * .28).clamp(
                                 76.0,
                                 160.0,
                               ),
+                            )
+                          : icon == Icons.search_rounded
+                          ? Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: accent.withValues(alpha: .10),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: .45),
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(icon, size: 60, color: accent),
                             )
                           : Icon(icon, size: 72, color: accent),
                     ),

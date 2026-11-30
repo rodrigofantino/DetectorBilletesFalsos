@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/catalog.dart';
 import '../core/app_model.dart';
 import '../services/ai_account.dart';
+import 'account_sign_in_buttons.dart';
 import 'ai_capture.dart';
 import 'app.dart';
 
@@ -20,10 +21,12 @@ class AiReviewScreen extends StatefulWidget {
     super.key,
     this.onboardingDone,
     this.accountOnly = false,
+    this.autoStartAfterSignIn = true,
   });
 
   final VoidCallback? onboardingDone;
   final bool accountOnly;
+  final bool autoStartAfterSignIn;
 
   @override
   State<AiReviewScreen> createState() => _AiReviewScreenState();
@@ -155,10 +158,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
 
   Future<void> connectAutomatically() async {
     try {
-      if (endpoint.isEmpty) return;
-      final auth = await AiAccount.auth;
-      final user = await auth.authStateChanges().first;
-      if (mounted && user != null) {
+      final signedIn = await AiAccount.hasSession();
+      if (mounted && signedIn) {
         setState(() => sessionReady = true);
         await run(refresh);
       }
@@ -187,6 +188,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       }
     });
     if (mounted &&
+        widget.autoStartAfterSignIn &&
         widget.onboardingDone == null &&
         !widget.accountOnly &&
         (account?['premium'] == true ||
@@ -417,47 +419,6 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     );
   }
 
-  Future<void> buy() => run(() async {
-    final store = InAppPurchase.instance;
-    final id = account?['creditProductId'] as String?;
-    if (id == null || !await store.isAvailable()) {
-      throw const FormatException('store_unavailable');
-    }
-    final products = await store.queryProductDetails({id});
-    if (products.productDetails.isEmpty) {
-      throw const FormatException('product_unavailable');
-    }
-    final product = products.productDetails.single;
-    if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(product.title),
-        content: Text(product.price),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(label('Comprar', 'Buy')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    if (!await store.buyConsumable(
-      purchaseParam: PurchaseParam(
-        productDetails: product,
-        applicationUserName: account!['playAccountId'] as String,
-      ),
-      autoConsume: false,
-    )) {
-      throw const FormatException('purchase_not_started');
-    }
-  });
-
   Future<void> redeem(PurchaseDetails purchase) async {
     if (account?['creditProductId'] != purchase.productID) return;
     if (purchase.status != PurchaseStatus.purchased &&
@@ -481,8 +442,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       if (mounted) {
         setState(
           () => error = label(
-            'No se pudo verificar la compra. Usá Recuperar compra.',
-            'Could not verify the purchase. Use Recover purchase.',
+            'No se pudo verificar la compra anterior. Probá recuperar tus créditos.',
+            'Could not verify the past purchase. Try recovering your credits.',
           ),
         );
       }
@@ -491,7 +452,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     }
   }
 
-  Future<void> recover() => run(() async {
+  Future<void> recoverCredits() => run(() async {
     final android = InAppPurchase.instance
         .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
     final result = await android.queryPastPurchases(
@@ -801,8 +762,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   Widget build(BuildContext context) {
     final credits = account?['credits'] as int? ?? 0;
     final premium = account?['premium'] == true;
-    final canBuy =
-        !premium &&
+    final canRecoverCredits =
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
         account?['creditProductId'] != null;
@@ -841,20 +801,11 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 24),
-            if (AiAccount.offersApple)
-              FilledButton.icon(
-                onPressed: busy ? null : () => signIn(true),
-                icon: const Icon(Icons.apple),
-                label: Text(
-                  label('Continuar con Apple', 'Continue with Apple'),
-                ),
-              ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: busy ? null : () => signIn(false),
-              child: Text(
-                label('Continuar con Google', 'Continue with Google'),
-              ),
+            AccountSignInButtons(
+              spanish: spanish,
+              showApple: AiAccount.offersApple,
+              onApple: busy ? null : () => signIn(true),
+              onGoogle: busy ? null : () => signIn(false),
             ),
           ] else ...[
             if (premium)
@@ -925,21 +876,14 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               icon: const Icon(Icons.history),
               label: Text(label('Historial', 'History')),
             ),
-            if (canBuy) ...[
-              FilledButton.tonal(
-                onPressed: busy ? null : buy,
-                child: Text(label('Comprar créditos', 'Buy credits')),
-              ),
+            if (canRecoverCredits)
               TextButton(
-                onPressed: busy ? null : recover,
-                child: Text(label('Recuperar compra', 'Recover purchase')),
-              ),
-            ],
-            if (!premium && credits == 0 && !canBuy)
-              Text(
-                label(
-                  'La compra de créditos todavía no está disponible.',
-                  'Credit purchases are not available yet.',
+                onPressed: busy ? null : recoverCredits,
+                child: Text(
+                  label(
+                    'Recuperar créditos de una compra anterior',
+                    'Recover credits from a past purchase',
+                  ),
                 ),
               ),
             if (widget.accountOnly) ...[
@@ -957,6 +901,16 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
             TextButton(
               onPressed: busy ? null : widget.onboardingDone,
               child: Text(label('Saltar por ahora', 'Skip for now')),
+            ),
+          if (!welcome && !widget.accountOnly && !premium)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                label(
+                  'Todavía no está disponible la suscripción de análisis ilimitados con IA y sin anuncios.',
+                  'The subscription with unlimited AI analysis and no ads is not available yet.',
+                ),
+              ),
             ),
           if (busy && analysisStage == null) const LinearProgressIndicator(),
           if (error != null)
@@ -997,10 +951,7 @@ class _AnalysisProgress extends StatelessWidget {
                         radius: 30,
                         backgroundColor: colors.primary.withValues(alpha: .12),
                         foregroundColor: colors.primary,
-                        child: const Icon(
-                          Icons.document_scanner_outlined,
-                          size: 28,
-                        ),
+                        child: const Icon(FeatureIcons.aiAnalysis, size: 28),
                       ),
                     ),
                     CircularProgressIndicator(

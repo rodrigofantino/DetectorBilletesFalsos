@@ -30,8 +30,8 @@ se reemplazó por otra compra. Ese prototipo auxiliar no participa del runtime.
 `references/security_mark.svg` reconstruye el medallón de billete visible en
 la tarjeta principal de `D.png`. La copia que consume Flutter está en
 `assets/ui/security_mark.svg`. Fidelidad elegida: **media** para el componente,
-con fondo transparente, forma circular, billete inclinado, líneas interiores,
-óvalo central y punto de acento en capas semánticas.
+con fondo transparente, forma circular, billete inclinado, líneas interiores
+y óvalo central en capas semánticas.
 
 Son dos paths, círculos y elipses intencionales, un degradado radial y grupos
 con nombres; no hay imagen raster embebida, fuente externa ni trazado por

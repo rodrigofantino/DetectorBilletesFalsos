@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.114** (Android versionCode **2114**). El número supera
+La versión Flutter es **2.115** (Android versionCode **2115**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.114.0+2114`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.115.0+2115`.
 
 ## Abrir en VS Code
 
@@ -25,6 +25,8 @@ padre del repositorio, junto a `flutter_app/`. El BAT usa su propia ubicación
 como directorio de Codex mediante `%~dp0`; ambos quedan fuera de Git.
 **Android · Firebase local** usa el archivo de configuración ignorado explicado
 más abajo. **Web · UI preview** permite revisar la interfaz en el navegador.
+**iOS · Firebase local** usa `config/ios-auth-defines.json` y habilita el botón
+de Apple para las pruebas con Firebase.
 
 ## Probar y exportar para iOS
 
@@ -66,7 +68,7 @@ su ID de aplicación y sus propias unidades de banner e intersticial.
 | Marca de agua | Ciclo de color y pausa/reanudación; restaura el estado de pantalla al salir |
 | Publicidad | Mismos IDs de AdMob y ubicaciones; banners con espacio reservado sólo al cargar |
 | Intersticial | Una oportunidad cada tercera revisión terminada por día local |
-| Compras | Mismo producto no consumible `remove_ads`, precio de Play y restauración |
+| Compras | Restauración de las compras anteriores de `remove_ads` en Google Play |
 | Reseñas | Acción manual nativa con alternativa Play; feedback optativo en segunda revisión |
 | Analítica | Mismo proyecto Firebase, consentimiento explícito y lista limitada de eventos |
 | Sonido de menú | Archivo original `button.wav` |
@@ -93,15 +95,22 @@ derecho guardado; un pago pendiente no lo otorga. No se consume el producto y
 las transacciones confirmadas se reconocen. En depuración sólo se usan
 anuncios de prueba; en release se conservan los IDs originales.
 
+La suscripción de Análisis con IA está pensada para ofrecer análisis ilimitados
+y quitar los anuncios. Para habilitarla hacen falta productos de suscripción
+en las tiendas y verificación de los derechos en el backend. La app conserva
+los análisis de bienvenida y los créditos ya acreditados.
+
 ## Firebase local
 
 El acceso de producción a IA usa Google o Apple a través de Firebase
-Authentication. La primera vez que se abre, la app presenta tres pantallas
-sobre la revisión asistida, el análisis con IA, el catálogo y los visores.
+Authentication. Al abrir la app sin una sesión activa, se presenta una
+introducción de cuatro pantallas. Con una sesión activa se abre el inicio.
+La primera plantea qué mirar cuando un billete genera dudas. Las siguientes
+presentan la revisión asistida, el análisis con IA, el catálogo y los visores.
 Con el backend configurado, la última pantalla ofrece iniciar sesión. El
 usuario puede saltar la introducción y usar el catálogo y las herramientas
-manuales. El backend acredita dos usos al crear la cuenta Firebase por primera
-vez.
+manuales durante esa ejecución. El backend acredita dos usos al crear la
+cuenta Firebase por primera vez.
 
 Habilitá ambos proveedores en el mismo proyecto Firebase configurado en el
 backend. Registrá cada bundle ID y package Android que se vaya a distribuir,

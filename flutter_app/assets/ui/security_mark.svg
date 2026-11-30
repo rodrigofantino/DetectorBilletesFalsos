@@ -17,5 +17,4 @@
     <path d="M70 94 Q82 94 82 86 H139 Q139 97 151 97 V129 Q139 129 139 136 H82 Q82 125 70 125 Z" stroke-width="5"/>
     <ellipse id="denomination_medallion" cx="110" cy="111" rx="15" ry="18" stroke-width="6"/>
   </g>
-  <circle id="accent_dot" cx="176" cy="36" r="10" fill="#c7f279"/>
 </svg>
