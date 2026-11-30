@@ -1,10 +1,11 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import server
 
@@ -31,6 +32,111 @@ class ServerTest(unittest.TestCase):
     def analyze(self, request_id):
         return server.analyze('test-user', request_id, self.request, self.notes, self.inspect)
 
+    def firebase_claims(self, uid='identity-1', provider='google.com'):
+        return {
+            'uid': uid, 'firebase': {'sign_in_provider': provider}, 'email': 'same@example.test',
+            'auth_time': int(datetime.now(timezone.utc).timestamp()),
+        }
+
+    def test_verified_firebase_uid_gets_two_credits_once_across_devices(self):
+        verify = Mock(return_value=self.firebase_claims())
+        tokens = [f'Bearer header.payload.signature{index}' for index in range(8)]
+        with ThreadPoolExecutor(8) as pool:
+            users = list(pool.map(lambda token: server.authenticate(token, verify), tokens))
+        self.assertEqual(set(users), {'firebase:identity-1'})
+        self.assertTrue(all(call.kwargs == {'check_revoked': True} for call in verify.call_args_list))
+        user = users[0]
+        self.assertEqual(server.account(user)['credits'], 2)
+        first_report = server.analyze(user, 'firebase_report', self.request, self.notes, self.inspect)
+        self.assertEqual(first_report['credits'], 1)
+        resumed_user = server.authenticate('Bearer another.device.signature', verify)
+        resumed_account = server.account(resumed_user)
+        self.assertEqual(resumed_account['credits'], 1)
+        self.assertEqual(len(resumed_account['history']), 1)
+        self.assertEqual(resumed_account['history'][0]['id'], first_report['id'])
+        self.assertEqual(resumed_account['history'][0]['report'], first_report['report'])
+        linked_account = Mock(return_value=self.firebase_claims(provider='apple.com'))
+        self.assertEqual(server.authenticate(tokens[0], linked_account), user)
+        self.assertEqual(server.account(user)['credits'], 1)
+        second_report = server.analyze(resumed_user, 'second_firebase_report', self.request, self.notes, self.inspect)
+        self.assertEqual(second_report['credits'], 0)
+        self.assertEqual(len(server.account(user)['history']), 2)
+        another_account = Mock(return_value=self.firebase_claims(uid='identity-2', provider='apple.com'))
+        another_user = server.authenticate(tokens[0], another_account)
+        self.assertNotEqual(another_user, user)
+        self.assertEqual(server.account(another_user)['credits'], 2)
+        self.assertNotEqual(server.account(another_user)['playAccountId'], server.account(user)['playAccountId'])
+
+    def test_firebase_requires_allowed_verified_provider(self):
+        for provider in ('anonymous', 'password', 'custom'):
+            verify = Mock(return_value=self.firebase_claims(provider=provider))
+            with self.subTest(provider=provider), self.assertRaises(server.ApiError) as result:
+                server.authenticate('Bearer header.payload.signature', verify)
+            self.assertEqual(result.exception.code, 'unauthorized')
+        verify = Mock(side_effect=server.ApiError(401, 'unauthorized'))
+        with self.assertRaises(server.ApiError):
+            server.authenticate('Bearer header.payload.signature', verify)
+        self.assertEqual(server.authenticate('Bearer ' + self.token, verify), 'test-user')
+        self.assertIsNone(server.atomic(lambda db: db.get('users', 'firebase:identity-1')))
+
+    def test_firebase_deletion_requires_recent_login_and_retries_partial_failure(self):
+        token = 'Bearer header.payload.signature'
+        claims = self.firebase_claims()
+        verify = Mock(return_value=claims)
+        user = server.authenticate(token, verify)
+        user_row = {'user_id': user}
+        server.analyze(user, 'firebase_report', self.request, self.notes, self.inspect)
+
+        def seed(db):
+            db.put('purchases', {**user_row, 'token': 'test-purchase', 'consumed': 1})
+            db.put('premium_users', user_row)
+            db.put('identification_usage', {**user_row, 'day': '2026-01-01', 'attempts': 1})
+            db.put('identifications', {**user_row, 'id': 'pending', 'created_at': '2026-01-01', 'result': None})
+            db.put('premium_reservations', {**user_row, 'report_id': 'pending'})
+
+        server.atomic(seed)
+        delete_identity = Mock(side_effect=[server.ApiError(503, 'account_deletion_unavailable'), None])
+        old = {**claims, 'auth_time': claims['auth_time'] - server.RECENT_AUTH_SECONDS - 1}
+        with self.assertRaises(server.ApiError) as stale:
+            server.delete_account(token, Mock(return_value=old), delete_identity)
+        self.assertEqual(stale.exception.code, 'recent_login_required')
+        with self.assertRaises(server.ApiError) as legacy:
+            server.delete_account('Bearer ' + self.token, verify, delete_identity)
+        self.assertEqual(legacy.exception.code, 'unauthorized')
+        delete_identity.assert_not_called()
+
+        with self.assertRaises(server.ApiError) as failed:
+            server.delete_account(token, verify, delete_identity)
+        self.assertEqual(failed.exception.code, 'account_deletion_unavailable')
+        with self.assertRaises(server.ApiError) as deleted:
+            server.authenticate(token, verify)
+        self.assertEqual(deleted.exception.code, 'account_deleted')
+        with server.transaction() as db:
+            for table in ('reports', 'purchases', 'premium_users',
+                          'identification_usage', 'identifications', 'premium_reservations'):
+                self.assertIsNone(db.execute(f'SELECT * FROM {table} WHERE user_id=?', (user,)).fetchone())
+            self.assertIsNone(db.execute('SELECT * FROM users WHERE id=?', (user,)).fetchone())
+        self.assertEqual(server.account('test-user')['credits'], 2)
+        revalidate = Mock(side_effect=lambda _, check_revoked: self.fail('Revalidation after deletion')
+                          if check_revoked else claims)
+        self.assertEqual(server.delete_account(token, revalidate, delete_identity), {'deleted': True})
+        self.assertEqual(server.delete_account(token, revalidate, delete_identity), {'deleted': True})
+        self.assertEqual(delete_identity.call_count, 2)
+
+    def test_in_flight_report_cannot_recreate_deleted_account_data(self):
+        token = 'Bearer header.payload.signature'
+        verify = Mock(return_value=self.firebase_claims())
+        user = server.authenticate(token, verify)
+
+        def inspect(*args):
+            server.delete_account(token, verify, Mock())
+            return self.inspect(*args)
+
+        with self.assertRaises(server.ApiError) as deleted:
+            server.analyze(user, 'in_flight_report', self.request, self.notes, inspect)
+        self.assertEqual(deleted.exception.code, 'account_deleted')
+        self.assertIsNone(server.atomic(lambda db: db.get('reports', user, 'in_flight_report')))
+
     def test_retry_and_history_do_not_charge_twice(self):
         self.assertEqual(server.authenticate('Bearer ' + self.token), 'test-user')
         first = self.analyze('request_1')
@@ -38,6 +144,57 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(server.account('test-user')['credits'], 1)
         self.assertEqual(len(server.account('test-user')['history']), 1)
         self.assertEqual(server.account('test-user')['history'][0]['report'], first['report'])
+
+    def test_paired_initial_report_and_optional_photos_reuse_one_credit(self):
+        front, back, backlight = self.request['images']
+        detail = base64.b64encode(b'\xff\xd8\xffdetail\xff\xd9').decode()
+        notes = {'ars_20000': {
+            'currency': 'ars', 'security_features': ['A windowed security thread', 'Microprinting', 'Watermark'],
+        }}
+        match = {'status': 'matched', 'candidates': [{'noteId': 'ars_20000', 'reason': 'Design'}],
+                 'observation': 'Matched', 'serialNumber': 'ABC12345'}
+        identify_model = Mock(return_value=match)
+        identification = server.identify('test-user', {'image': front, 'backImage': back, 'language': 'es'},
+                                         notes, identify_model)
+        identify_model.assert_called_once_with(front, 'es', notes)
+        self.assertEqual(identification['captureRoles'], ['front', 'back'])
+        self.assertEqual(identification['detailFeature'], 'microprint')
+        initial = {**self.request, 'images': [front, back], 'imageRoles': ['front', 'back'], 'reportStage': 'initial'}
+        report_model = Mock(side_effect=lambda *args: {'summary': ', '.join(args[3])})
+        with self.assertRaises(server.ApiError) as wrong_back:
+            server.analyze('test-user', 'paired_report', {**initial, 'images': [front, backlight]}, notes, report_model)
+        self.assertEqual(wrong_back.exception.code, 'identification_required')
+        first = server.analyze('test-user', 'paired_report', initial, notes, report_model)
+        self.assertEqual(first['credits'], 1)
+        self.assertTrue(first['report']['detailAvailable'])
+        self.assertTrue(first['report']['backlightAvailable'])
+        self.assertEqual(first['report']['serialNumber'], 'ABC12345')
+        upgrade = {**initial, 'images': [front, back, backlight], 'imageRoles': ['front', 'back', 'backlight'],
+                   'reportStage': 'refinement'}
+        with self.assertRaises(server.ApiError) as failure:
+            server.analyze('test-user', first['id'], upgrade, notes, Mock(side_effect=ValueError))
+        self.assertEqual(failure.exception.code, 'analysis_failed')
+        self.assertEqual(server.account('test-user')['history'][0]['report'], first['report'])
+        second = server.analyze('test-user', first['id'], upgrade, notes, report_model)
+        self.assertEqual(second['id'], first['id'])
+        self.assertEqual(second['credits'], 1)
+        self.assertTrue(second['report']['detailAvailable'])
+        self.assertFalse(second['report']['backlightAvailable'])
+        final_payload = {**upgrade, 'images': [front, back, detail, backlight], 'imageRoles': list(server.ROLES)}
+        final = server.analyze('test-user', first['id'], final_payload, notes, report_model)
+        self.assertEqual(final['credits'], 1)
+        self.assertFalse(final['report']['detailAvailable'])
+        self.assertFalse(final['report']['backlightAvailable'])
+        self.assertEqual(server.analyze('test-user', first['id'], final_payload, notes, report_model), final)
+        self.assertEqual(server.analyze('test-user', first['id'], upgrade, notes, report_model), final)
+        self.assertEqual(server.analyze('test-user', first['id'], initial, notes, report_model), final)
+        self.assertEqual(report_model.call_count, 3)
+        self.assertEqual(server.account('test-user')['history'][0]['report'], final['report'])
+        self.assertNotIn(server.REFINEMENT_STATE, final['report'])
+
+    def test_readable_microprint_does_not_request_another_photo(self):
+        self.assertFalse(server.microprint_needs_detail({'features': [{'microprint': True, 'status': 'consistent'}]}))
+        self.assertTrue(server.microprint_needs_detail({'features': [{'microprint': True, 'status': 'partial'}]}))
 
     def test_balance_is_atomic(self):
         def attempt(index):

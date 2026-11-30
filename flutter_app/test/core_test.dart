@@ -26,7 +26,8 @@ void main() {
       File('assets/data/baseline_manifest.json').readAsStringSync(),
     ) as Map;
     expect(manifest['baseline_commit'], 'a2c7a05');
-    final result = Process.runSync('python', [
+    final python = Platform.isWindows ? 'python' : 'python3';
+    final result = Process.runSync(python, [
       'tool/import_baseline.py',
       '--check',
     ]);

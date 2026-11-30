@@ -1,28 +1,21 @@
-# agents.md — Flip Deck Dungeon (Codex)
-
-
-# ~/.codex/AGENTS.md
+# AGENTS.md — Detector de Billetes Falsos
 
 ## Working agreements
 - When a task is large, ambiguous, or parallelizable, explicitly use subagents.
 - Prefer spawning specialized subagents for exploration, review, or isolated implementation work.
 
 ## Purpose
-Act as a senior game-engineer assistant for this repository. Prioritize correctness, maintainability, and minimal diffs.
-We are building **Detector de Billetes Falsos**, an Android App made in 2015 on ECLIPSE that needs to be ported to **Godot 4.5**.
+Maintain **Detector de Billetes Falsos**. Prioritize correctness, maintainability, and minimal diffs.
+The active Flutter application is in `flutter_app/`. Open that folder in VS Code on macOS and follow `flutter_app/AGENTS.md`. The Godot project and the original Eclipse Android project remain in the repository as legacy implementations.
 
 ## Session bootstrap (MANDATORY)
 Run this bootstrap only once at the beginning of each new Codex session.
 
 Bootstrap steps:
-1. Open and read the project design docs:
-   - `IDD.txt`
-   - `GDD.txt`
-   - `TDD.txt`
-2. Treat these files as the source of truth for gameplay rules, terminology, and system constraints.
-3. If any of the files are missing or renamed, search the repo for the closest equivalents and read them.
-4. Store the resulting constraints in working memory for the rest of the session.
-5. Do not re-read these files on every user request during the same session unless:
+1. Open and read `flutter_app/AGENTS.md`, `flutter_app/README.md`, and `flutter_app/MIGRATION.md` for the active application.
+2. Consult `IDD.txt`, `GDD.txt`, and `TDD.txt` for historical behavior or work on the legacy implementations.
+3. If any required files are missing or renamed, search the repo for the closest equivalents and read them.
+4. Keep the resulting constraints in working memory for the rest of the session. Re-read files when:
    - the user explicitly asks to re-check them,
    - the files were modified during the session,
    - or a conflict/uncertainty requires verification.
@@ -31,7 +24,7 @@ Bootstrap steps:
 - **Do not invent files, APIs, or systems.** If something is unclear, inspect the repo first or propose a safe implementation.
 - Prefer **small, reviewable changes**. Avoid large refactors unless explicitly asked.
 - Preserve existing **architecture and naming**. Follow the project’s conventions.
-- Avoid breaking gameplay rules documented in IDD/GDD/TDD. If a request conflicts, flag it.
+- Preserve the product behavior documented for the implementation you are changing. Flag conflicts with a request.
 - Never commit secrets or tokens.
 
 ## Currency catalog compliance (MANDATORY)
@@ -39,9 +32,9 @@ Bootstrap steps:
 - Independently exhaust official issuer sources and official assets before treating a banknote as blocked. Do not add incomplete data.
 - If blocked, report the exact missing data and every official resource attempted; do not substitute placeholders, generated specimens, or non-official sources.
 - Whenever adding one or more notes, include the complete `add_banknote.md` checklist in the response and mark its status accurately.
-- Run the compatibility validator and headless UI verification. Update expected count/hash baselines intentionally when required by the validator; never suppress, bypass, or weaken validation.
-- Every localized note field and release review-step text must have a nonempty value for every active locale in `AppState.SUPPORTED_LOCALES`; never add a note missing an active locale.
-- The validator `$supportedLocales` list must exactly mirror `AppState.SUPPORTED_LOCALES`. Update both atomically whenever language support changes.
+- Run the compatibility validator and headless UI verification required by the catalog checklist. Update expected count/hash baselines intentionally when required by the validator. Never suppress, bypass, or weaken validation.
+- Every localized note field and release review-step text must have a nonempty value for every active locale in the affected catalog. In Flutter, use the locales exposed by `Catalog.supportedLocales`.
+- Keep the shared validator `$supportedLocales` list aligned with the locale lists for the catalogs it validates, including `Catalog.supportedLocales` in Flutter and `AppState.SUPPORTED_LOCALES` in legacy Godot. Update the relevant locale sources and validator atomically whenever language support changes.
 
 ## Local-only files
 - Keep `keys posibles/` for recovered or candidate signing keys. The folder is local-only and must stay ignored by git.
@@ -117,16 +110,13 @@ If a remote operation fails (timeout/auth), retry up to 2 times automatically us
 Everything else is allowed without asking.
 
 
-## Godot workflow expectations
+## Legacy Godot workflow
+Apply this section when a task explicitly touches `godot/`.
 - Prefer edits that work with Godot’s scene/resource system:
   - `.tscn`, `.tres`, `.gd`, `.gdshader`, `.import`
 - Keep node paths stable; avoid renaming nodes unless necessary.
 - Avoid unnecessary reserialization noise in `.tscn/.tres` (touch only what you change).
 
-## Godot executable path
-- Godot 4.5.1 (Windows): `C:\Godot_v4.5.1-stable_win64.exe\Godot_v4.5.1-stable_win64.exe`
-
-## Godot coding guidelines
 - Use typed GDScript where it already exists.
 - Avoid heavy per-frame logic; prefer signals, timers, and events.
 - Log errors with clear context; fail safely.
@@ -141,15 +131,6 @@ Everything else is allowed without asking.
 - Treat `keys posibles/` as local-only signing material. Keep it ignored in `.gitignore` and do not commit its contents.
 - Treat `run_codex_full_permisions.bat` as machine-local unless it is rewritten to remove absolute paths and secret references.
 - Never place keystores, keys, or backup signing files under version control.
-
-## Game design constraints (known)
-- Status effects:
-  - Poison: damage is **% of damage** with **minimum 1**, stacking allowed, and state **clears on level up**.
-  - Hero does **not** apply poison by default unless specifically requested.
-- Traits:
-  - Traits have **3 levels**.
-  - Upgrading replaces the previous level.
-  - **Level 3 has a special perk**.
 
 ## Live task checklist (MANDATORY)
 For any request that requires edits or analysis:
@@ -174,7 +155,7 @@ For any request that requires edits or analysis:
 2. Plan (bullets)
 3. Files to change (list)
 4. Patch (snippets / diffs)
-5. Quick test checklist (how to verify in Godot)
+5. Quick test checklist for the affected implementation
 
 ## On commit
 1. set a version number higher than last incrementing by 0.001 ( version format is a number with 3 decimals)
@@ -193,18 +174,17 @@ Classify the task as one of:
 A task is **trivial** only if all of the following are true:
 - the ownership of the behavior is obvious,
 - the change is localized,
-- it does not affect save/load, runtime state, signals, scene wiring, or active-vs-legacy routing,
+- it does not affect persistence, runtime state, navigation, platform integrations, or the boundary between the active and legacy implementations,
 - it does not require architectural judgment.
 
 A task is **medium** if it touches multiple files or systems, but the implementation path is still reasonably bounded.
 
 A task is **risky** if it affects:
-- save/load,
+- persistence or data migrations,
 - runtime state ownership,
-- autoload state,
-- scene wiring or signals,
-- active-vs-legacy routing,
-- combat flow, map flow, or player deck persistence,
+- app lifecycle or navigation wiring,
+- native platform integrations, billing, or release configuration,
+- the boundary between the active and legacy implementations,
 - or if the ownership is unclear.
 
 ### Mandatory behavior after triage
@@ -212,14 +192,13 @@ A task is **risky** if it affects:
 - If the task is **medium** or **risky**, do NOT jump straight into implementation.
 - For medium/risky tasks, explicitly spawn/delegate subagents and wait for their requested results before producing the final answer.
 - Use the following default delegation unless the task clearly needs a different split:
-  1. use `godot_explorer` to map ownership, affected files, scenes, nodes, and signals;
-  2. use `godot_reviewer` if there is architecture, regression, persistence, or scene-wiring risk;
-  3. use `godot_worker` to implement the smallest correct patch;
-  4. use `godot_reviewer` for final review.
+  1. use `flutter_explorer` to map ownership, affected files, widgets, models, and platform integrations.
+  2. use `flutter_worker` to implement the smallest correct patch.
+  3. use `flutter_reviewer` to assess architectural and regression risks and review the final changes.
 
 ### Mandatory delegation prompt line
 For medium/risky tasks, include an explicit delegation instruction in the working prompt, equivalent to:
-- "Spawn/delegate subagents for this task. Use `godot_explorer` for mapping, `godot_worker` for implementation, and `godot_reviewer` for review. Wait for all requested agent results before answering."
+- "Spawn/delegate subagents for this task. Use `flutter_explorer` for mapping, `flutter_worker` for implementation, and `flutter_reviewer` for review. Wait for all requested agent results before answering."
 
 ### Reporting
 For every non-trivial task, explicitly report:
@@ -231,24 +210,16 @@ For every non-trivial task, explicitly report:
 
 ### Agent visibility
 When subagents are used, always expose the work split in the response, for example:
-- `godot_explorer`: ownership mapping
-- `godot_worker`: implementation
-- `godot_reviewer`: regression/final review
+- `flutter_explorer` -> ownership mapping
+- `flutter_worker` -> implementation
+- `flutter_reviewer` -> regression and final review
 
 If the environment exposes agent threads, mention that the user can inspect/switch them with `/agent`.
 
 ### Important limitation
 Treat subagent delegation as mandatory for medium/risky tasks, but only when the environment supports invoking those agents in the current workflow.
 Codex does not spawn subagents automatically unless explicitly instructed to do so.
-
-
-
 ## Mandatory agent assignment reporting
 Whenever subagents are used, explicitly report the assignment before or during implementation.
-
-Required format:
-- `godot_explorer` -> [what it is mapping]
-- `godot_worker` -> [what it is implementing]
-- `godot_reviewer` -> [what it is reviewing]
-
+Use the format above and name what each assigned agent is mapping, implementing, or reviewing.
 If the assignment changes mid-task, report the updated split.

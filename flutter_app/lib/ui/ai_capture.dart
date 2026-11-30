@@ -10,12 +10,16 @@ import 'app.dart';
 class AiCaptureScreen extends StatefulWidget {
   const AiCaptureScreen({
     super.key,
-    required this.automatic,
     required this.roles,
     this.roleInstructions = const {},
   }) : assert(roles.length > 0);
 
-  final bool automatic;
+  const AiCaptureScreen.initial({super.key})
+    : roles = initialRoles,
+      roleInstructions = const {};
+
+  static const initialRoles = ['front', 'back', 'backlight'];
+
   final List<String> roles;
   final Map<String, String> roleInstructions;
 
@@ -27,21 +31,11 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
     with WidgetsBindingObserver {
   CameraController? camera;
   final photos = <Uint8List>[];
-  List<int>? previous;
-  double? previousMean;
-  DateTime nextSample = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime nextShot = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime? stableSince;
-  List<int>? lastShotSample;
-  double? lastShotMean;
-  Timer? fallbackTimer;
-  bool canBypassAutomatic = false;
-  bool aligned = false;
   bool capturing = false;
   bool opening = false;
   bool failed = false;
   bool foreground = true;
-  String status = '';
+  bool captureFailed = false;
   int generation = 0;
 
   bool get spanish => AppScope.of(context).model.locale.startsWith('es');
@@ -79,9 +73,7 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
       await candidate.lockCaptureOrientation(DeviceOrientation.portraitUp);
       if (mounted && generation == version && foreground) {
         camera = candidate;
-        beginStage();
-        if (widget.automatic) await candidate.startImageStream(sample);
-        ready = generation == version;
+        ready = true;
       }
     } catch (_) {
       if (mounted && generation == version) failed = true;
@@ -100,10 +92,6 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
 
   void pause() {
     generation++;
-    previous = null;
-    previousMean = null;
-    stableSince = null;
-    fallbackTimer?.cancel();
     final old = camera;
     camera = null;
     // The opening operation owns disposal until initialization finishes.
@@ -121,128 +109,18 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
     }
   }
 
-  void beginStage() {
-    fallbackTimer?.cancel();
-    if (!widget.automatic) return;
-    nextShot = DateTime.now().add(const Duration(seconds: 3));
-    previous = null;
-    previousMean = null;
-    stableSince = null;
-    canBypassAutomatic = false;
-    aligned = false;
-    status = 'reposition';
-    fallbackTimer = Timer(const Duration(seconds: 8), () {
-      if (mounted && foreground) setState(() => canBypassAutomatic = true);
-    });
-  }
-
-  double sceneChange(
-    List<int> points,
-    double mean,
-    List<int>? older,
-    double? olderMean,
-  ) {
-    if (older == null) return 0;
-    final exposureShift = mean - (olderMean ?? mean);
-    var changed = 0.0;
-    for (var i = 0; i < points.length; i++) {
-      changed += (points[i] - older[i] - exposureShift).abs();
-    }
-    return changed / points.length;
-  }
-
-  void sample(CameraImage image) {
-    if (!mounted || !foreground || capturing || image.planes.isEmpty) return;
-    final now = DateTime.now();
-    if (now.isBefore(nextSample)) return;
-    nextSample = now.add(const Duration(milliseconds: 170));
-    final plane = image.planes.first;
-    // Use the Y plane. Its rotation is irrelevant to these symmetric samples.
-    final points = <int>[];
-    var innerEdges = 0;
-    var exposure = 0;
-    const cells = 30;
-    const centerRegion = .56;
-    final stride = plane.bytesPerPixel ?? 1;
-    for (var y = 0; y < cells; y++) {
-      for (var x = 0; x < cells; x++) {
-        final px =
-            (image.width *
-                    (.5 - centerRegion / 2 + (x + .5) / cells * centerRegion))
-                .floor();
-        final py =
-            (image.height *
-                    (.5 - centerRegion / 2 + (y + .5) / cells * centerRegion))
-                .floor();
-        final offset = py * plane.bytesPerRow + px * stride;
-        if (offset >= plane.bytes.length) return;
-        final light = plane.bytes[offset];
-        if (x > 0) innerEdges += (light - points.last).abs();
-        if (y > 0) innerEdges += (light - points[points.length - cells]).abs();
-        points.add(light);
-        exposure += light;
-      }
-    }
-    final mean = exposure / points.length;
-    final contrast = innerEdges / (2 * cells * (cells - 1));
-    final old = previous;
-    final motion = sceneChange(points, mean, old, previousMean);
-    final changedFromLastShot =
-        lastShotSample == null ||
-        sceneChange(points, mean, lastShotSample, lastShotMean) > 8;
-    previous = points;
-    previousMean = mean;
-    final enoughLight = mean > (backlight ? 22 : 35) && mean < 239;
-    final sharp = contrast > (backlight ? 3 : 5);
-    final still = old != null && motion < 11;
-    final positioned = changedFromLastShot && !now.isBefore(nextShot);
-    final ready = positioned && enoughLight && sharp && still;
-    stableSince = ready ? (stableSince ?? now) : null;
-    final message = !positioned
-        ? 'reposition'
-        : !enoughLight
-        ? 'light'
-        : !sharp
-        ? 'focus'
-        : ready
-        ? 'ready'
-        : 'hold';
-    if (message != status || ready != aligned) {
-      setState(() {
-        status = message;
-        aligned = ready;
-      });
-    }
-    if (stableSince case final since?
-        when now.difference(since) >= const Duration(milliseconds: 340)) {
-      unawaited(take());
-    }
-  }
-
   Future<void> take() async {
     final current = camera;
     if (current == null || capturing || !foreground) return;
     setState(() => capturing = true);
     try {
-      if (current.value.isStreamingImages) await current.stopImageStream();
-      if (!mounted || !identical(current, camera)) return;
       final shot = await current.takePicture();
+      final Uint8List bytes;
       try {
-        final bytes = await shot.readAsBytes();
-        if (!mounted || !identical(current, camera)) return;
+        bytes = await shot.readAsBytes();
         if (bytes.length < 2 || bytes[0] != 0xff || bytes[1] != 0xd8) {
           throw const FormatException('Expected a JPEG capture.');
         }
-        setState(() {
-          lastShotSample = previous;
-          lastShotMean = previousMean;
-          photos.add(bytes);
-          previous = null;
-          previousMean = null;
-          stableSince = null;
-          aligned = false;
-          status = '';
-        });
       } finally {
         try {
           await File(shot.path).delete();
@@ -250,36 +128,21 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
           // Temporary camera data remains in the platform cache on failure.
         }
       }
-      if (!mounted || !identical(current, camera)) return;
+      if (!mounted ||
+          !identical(current, camera) ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      setState(() {
+        photos.add(bytes);
+        captureFailed = false;
+      });
       if (photos.length == shotCount) {
-        fallbackTimer?.cancel();
         Navigator.pop(context, List<Uint8List>.unmodifiable(photos));
-      } else if (widget.automatic) {
-        setState(beginStage);
-        await current.startImageStream(sample);
       }
     } catch (_) {
       if (mounted && identical(current, camera)) {
-        setState(() {
-          status = 'error';
-          canBypassAutomatic = true;
-          aligned = false;
-          stableSince = null;
-          previous = null;
-          previousMean = null;
-        });
-        if (widget.automatic && !current.value.isStreamingImages) {
-          try {
-            await current.startImageStream(sample);
-          } catch (_) {
-            if (mounted && identical(current, camera)) {
-              setState(() {
-                pause();
-                failed = true;
-              });
-            }
-          }
-        }
+        setState(() => captureFailed = true);
       }
     } finally {
       if (mounted) setState(() => capturing = false);
@@ -311,42 +174,18 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
             'Place the note on a matte surface. Hold the phone parallel and frame all four corners. Keep the full serial number visible and avoid covering it with your fingers.',
           ),
           'back' => say(
-            'Dá vuelta el billete. Conservá el celular paralelo y encuadrá el dorso completo.',
-            'Turn over the note. Keep your phone parallel and frame the entire back.',
+            'Dá vuelta el billete y alumbrá el dorso de forma pareja. Encuadrá las cuatro esquinas y dejá a la vista el número de serie si está impreso de este lado.',
+            'Turn the note over and light the back evenly. Frame all four corners and keep the serial number visible if it is printed on this side.',
           ),
           'detail' => say(
             'Ubicá la banda o el hilo de seguridad. Acercá el celular, centrá un tramo visible y esperá que enfoque. Si hay reflejos, cambiá apenas el ángulo.',
             'Find the security strip or thread. Move the phone closer, center a visible section and let it focus. Adjust the angle slightly if there is glare.',
           ),
           _ => say(
-            'Sostené el billete entre el celular y una ventana o luz blanca difusa. Encuadrá el billete con la marca de agua visible. Evitá el sol directo.',
-            'Hold the note between your phone and a window or diffuse white light. Frame the note with the watermark visible. Avoid direct sunlight.',
+            'Sostené el billete entre el celular y una ventana o luz blanca difusa. Encuadrá las cuatro esquinas para que se vea la marca de agua. Evitá el sol directo.',
+            'Hold the note between your phone and a window or diffuse white light. Frame all four corners so the watermark can be seen. Avoid direct sunlight.',
           ),
         };
-    final hint = switch (status) {
-      'reposition' => say(
-        'Colocá el billete como indica la guía.',
-        'Position the note as shown.',
-      ),
-      'light' when backlight => say(
-        'Acercá el billete a la luz que está detrás.',
-        'Move the note closer to the light behind it.',
-      ),
-      'light' => say('Ajustá la iluminación.', 'Adjust the lighting.'),
-      'focus' => say(
-        'Centrá el billete y esperá que enfoque.',
-        'Center the note and wait for focus.',
-      ),
-      'ready' => say(
-        'Mantené la posición. Captura automática…',
-        'Hold this position. Capturing automatically…',
-      ),
-      'error' => say(
-        'No se pudo tomar la foto. Probá de nuevo.',
-        'Could not take the photo. Try again.',
-      ),
-      _ => say('Mantené el celular quieto.', 'Hold your phone steady.'),
-    };
     return Scaffold(
       appBar: AppBar(title: Text(say('Captura guiada', 'Guided capture'))),
       body: SafeArea(
@@ -395,7 +234,7 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
                           CustomPaint(
                             painter: _GuidePainter(
                               detail: detail,
-                              color: aligned ? colors.primary : Colors.white,
+                              color: Colors.white,
                             ),
                           ),
                           if (!capturing)
@@ -458,11 +297,15 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
                           const SizedBox(height: 8),
                           Text(instruction),
                           const SizedBox(height: 12),
-                          if ((widget.automatic || status == 'error') &&
-                              !capturing)
-                            Text(hint, style: TextStyle(color: colors.primary)),
-                          if (!capturing &&
-                              (!widget.automatic || canBypassAutomatic))
+                          if (captureFailed && !capturing)
+                            Text(
+                              say(
+                                'No se pudo tomar la foto. Probá de nuevo.',
+                                'Could not take the photo. Try again.',
+                              ),
+                              style: TextStyle(color: colors.primary),
+                            ),
+                          if (!capturing)
                             FilledButton.icon(
                               onPressed: take,
                               icon: const Icon(Icons.camera_alt_outlined),

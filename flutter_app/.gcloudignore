@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!backend/
+backend/*
+!backend/*.py
+backend/test_*.py
+!backend/cloud-requirements.txt
+!backend/identification_regions.tsv
+!assets/
+assets/*
+!assets/data/
+assets/data/*
+!assets/data/currencyinfo.json

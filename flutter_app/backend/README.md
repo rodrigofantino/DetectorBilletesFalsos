@@ -1,18 +1,96 @@
 # Backend privado de análisis
 
-Desde `flutter_app`, ejecutá `python backend/server.py create-user tester`. Guardá el token en un lugar privado. Cada usuario aprovisionado recibe dos análisis y tiene su propio saldo e historial. El servidor guarda un hash del token. La app usa el token de prueba y la URL del backend, mientras que la clave de OpenAI queda en la variable de entorno del servidor `OPENAI_API_KEY`.
+La app envía el token de ID de Firebase Authentication como bearer después
+de iniciar sesión con Google o Apple. Configurá `BANKNOTE_FIREBASE_PROJECT`
+con el ID exacto del proyecto de Authentication y usá credenciales de
+aplicación con permisos `firebaseauth.users.get` y `firebaseauth.users.delete`
+en ese proyecto. El servidor verifica firma, proyecto, vencimiento, proveedor
+y revocación. El UID mantiene el saldo y el historial entre dispositivos.
+La primera sesión de cada cuenta crea dos créditos de análisis de forma
+atómica. La clave de OpenAI se configura en el servidor con `OPENAI_API_KEY`.
+
+Para pruebas aisladas, `python backend/server.py create-user tester` desde
+`flutter_app` crea una cuenta local con un token de prueba. Guardá ese token
+en un lugar privado. Las cuentas de prueba mantienen su saldo e historial
+propios y requieren un token aprovisionado explícitamente.
+
+`DELETE /account` requiere un token de ID con autenticación en los últimos
+cinco minutos. Antes de llamar desde una cuenta Apple, el cliente revoca la
+autorización de Apple al reautenticar. El servidor bloquea nuevas operaciones,
+elimina los datos de la cuenta y elimina su identidad de Firebase Auth.
+Devuelve `{"deleted": true}` cuando termina. Si falla durante el borrado, se
+puede reintentar con un token reciente. Se conserva solo un marcador con hash
+de la cuenta para evitar que un token anterior vuelva a crearla durante un
+reintento. Las sugerencias de catálogo agregadas se mantienen sin vínculo a
+la cuenta.
 
 Iniciá con `python backend/server.py serve`. El servidor escucha en `127.0.0.1:8080`. Para una prueba Android local, `adb reverse tcp:8080 tcp:8080` conecta la app al puerto de la computadora. La configuración de depuración puede usar HTTP local. Para acceso externo, usá HTTPS con un proxy inverso y límites de tráfico delante del proceso. Este servidor está pensado para una beta privada con cuentas aprovisionadas por su operador.
 
 El modelo se configura con `OPENAI_MODEL` y por defecto usa `gpt-6-luna`. El backend envía las imágenes a OpenAI con `store: false`, junto con las referencias del catálogo. SQLite guarda informes, saldo y el estado de compras. Las fotos no quedan en SQLite. Compartir fotos con OpenAI debe estar indicado al usuario. El informe describe señales visibles y límites de la toma. Su confianza se refiere a esas observaciones.
 
+## Identificación por tandas y sugerencias de catálogo
+
+`/identify` prueba primero la moneda de la región, luego las monedas de
+países limítrofes, USD, EUR y hasta cinco billetes del historial local.
+La última tanda incluye las referencias restantes. Una coincidencia exacta
+detiene la búsqueda. El cliente usa la región configurada en el teléfono
+como aproximación. Si el proxy calcula el país de conexión, configurá
+`BANKNOTE_COUNTRY_HEADER` con el nombre del encabezado que el proxy sobrescribe
+para toda solicitud. El servidor usa el país solo para ordenar candidatos.
+
+Cuando la búsqueda en el catálogo termina sin una coincidencia exacta, la
+app solicita al backend que consulte la web del emisor usando la moneda y la
+denominación que pudo leer. La búsqueda se limita a dominios de emisores
+del catálogo y del directorio de autoridades monetarias. Después compara
+frente y dorso con los diseños documentados. Si confirma el país, el valor y la serie, devuelve
+`outside_catalog` con identidad y enlaces oficiales. Si encuentra medidas de
+seguridad documentadas para esa serie, también devuelve un plan de captura
+y permite elaborar el mismo informe fotográfico que para un billete del
+catálogo. Prepará el proxy para identificaciones que puedan tardar varios
+minutos.
+
+Si la primera tanda detecta que una foto inicial claramente muestra algo
+ajeno a un billete, devuelve `not_banknote` y omite las demás tandas y la búsqueda web.
+Una foto dudosa sigue el flujo de identificación habitual. La identificación
+consume un intento diario, sin descontar un crédito de análisis.
+
+Para ver las sugerencias que el backend registra automáticamente, ejecutá
+`python3 backend/server.py catalog-suggestions` desde `flutter_app/` con el
+mismo `BANKNOTE_DB` del servicio. Cada sugerencia agrupa observaciones por
+identidad y guarda los datos del billete, las fuentes y un contador. La cola
+excluye fotos, números de serie e identificadores de usuario. El catálogo
+oficial se actualiza mediante el proceso de revisión habitual.
+
+### Abrir la bandeja
+
+La API de la beta de `fakebanknotedetector` está en
+`https://banknote-api-921007427435.southamerica-east1.run.app`.
+[Abrir la bandeja privada de sugerencias](https://banknote-api-921007427435.southamerica-east1.run.app/catalog-inbox).
+
+El proyecto `fakebanknotedetector` tiene Firestore en `southamerica-east1`.
+[Abrir los datos del proyecto](https://console.firebase.google.com/project/fakebanknotedetector/firestore/databases/-default-/data).
+Las sugerencias aparecen en `banknote_backend/v1/catalog_suggestions` después
+de que la API registre la primera.
+
+En un backend con `CATALOG_INBOX_TOKEN` configurado, guardá como favorito
+`/catalog-inbox` en la URL de la API. La página acepta el token de operador
+y muestra las sugerencias con enlaces a los emisores. El token va en
+el encabezado de autorización y se guarda como secreto del servicio.
+
+Para desplegar con almacenamiento duradero, el contenedor usa
+`BANKNOTE_STORAGE=firestore`, escucha en `0.0.0.0:$PORT` y accede a Firestore
+con las credenciales de la cuenta de servicio. Configurá
+`BANKNOTE_FIRESTORE_PROJECT` si necesitás indicar el proyecto explícitamente.
+El despliegue en Cloud Run requiere una cuenta de facturación vinculada.
+El modo SQLite sigue disponible para ejecutar pruebas locales.
+
 La API devuelve `GET /account` y acepta `POST /analyze` con bearer token,
 `Idempotency-Key` y JSON con `noteId`, `language`, `images` e `imageRoles`.
 Este último campo debe coincidir con el plan de `/identify` y cada imagen
-con su rol en el mismo orden. El servidor exige reutilizar la foto frontal
-del billete identificado por la misma cuenta y en el mismo idioma. Para
-clientes anteriores sigue aceptando tres o cuatro fotos en orden frente,
-dorso, detalle y contraluz cuando no se envía `imageRoles`.
+con su rol en el mismo orden. El servidor verifica que las fotos iniciales
+pertenezcan a la misma identificación, cuenta e idioma. En solicitudes de
+clientes anteriores sin `imageRoles`, interpreta las fotos en orden frente,
+dorso, detalle y contraluz.
 
 Cada imagen debe ser JPEG base64 de hasta 2 MB. El servidor cobra un crédito
 al reservar el análisis, lo devuelve ante fallos y reutiliza el informe si
@@ -24,21 +102,43 @@ mantener excluidos los encabezados de autorización y los cuerpos de sus
 registros.
 
 `POST /identify` recibe el mismo bearer token y JSON con el JPEG frontal en
-`image` y el idioma en `language`. Devuelve `status` (`matched`, `ambiguous`
-o `unidentified`), `observation` y hasta tres `candidates` con `noteId`,
+`image`, el dorso en `backImage`, la foto a contraluz en `backlightImage` y
+el idioma en `language`. El modelo usa el frente como referencia inicial
+y las tomas adicionales para complementar la identificación. Devuelve `status` (`matched`, `ambiguous`,
+`outside_catalog`, `not_banknote` o `unidentified`), `observation` y hasta tres `candidates` con `noteId`,
 país, moneda, denominación, serie y justificación. Los candidatos se validan
 contra el catálogo. Requiere saldo disponible y permite diez intentos por
 cuenta al día UTC sin descontar créditos de análisis. Si ya hay un resultado
-para la misma foto e idioma, lo reutiliza. Se guarda el hash de la imagen.
+para las mismas fotos e idioma, lo reutiliza. Se guardan hashes de las fotos.
+
+Con `outsideCatalogReview: true`, la respuesta `outside_catalog` incluye
+`outsideCatalog.metadata` y `outsideCatalog.sources`. Cuando hay medidas de
+seguridad documentadas, `outsideCatalog` también incluye `noteId`,
+`captureRoles` y `detailFeature`. Enviá ese identificador y plan a `/analyze`
+con las fotos iniciales y usá `report.outsideCatalog` para mostrar la
+identidad y las fuentes, incluso al abrir el informe desde el historial.
+La búsqueda y el registro de sugerencias no descuentan un crédito. El
+informe completo sigue la política de cobro y devolución de `/analyze`.
 
 Para una identificación exacta devuelve también `captureRoles` y
-`detailFeature`. El plan reutiliza el frente y pide el dorso. Puede pedir
-un acercamiento de un elemento estático documentado y una toma a contraluz
-si corresponde. El plan no pide fotografías de relieve al tacto, cambios
-al inclinar ni fluorescencia UV. El campo `serialNumber` contiene una
-transcripción legible del frente o `null`, y se conserva en el informe del
-flujo adaptativo. El número leído no se valida contra registros ni prueba
-autenticidad.
+`detailFeature`. Enviá las fotos iniciales a `/analyze` con
+`reportStage: 'initial'` y roles `['front', 'back', 'backlight']`. El informe
+indica si conviene un acercamiento a una microimpresión documentada que
+todavía no se pudo leer mediante `detailAvailable` y `detailFeature`.
+
+Para actualizar ese informe, reutilizá el mismo `Idempotency-Key` con
+`reportStage: 'refinement'`, las tres fotos iniciales y el detalle al final
+con roles `['front', 'back', 'backlight', 'detail']`. La actualización reutiliza la
+entrada del historial y el crédito del informe inicial. Ante un fallo,
+el informe anterior sigue disponible y podés reintentar la actualización.
+
+Las versiones anteriores también pueden identificar con el frente solo,
+o abrir un informe con `['front', 'back']` y agregar contraluz o detalle más
+adelante. El campo `serialNumber` contiene una transcripción legible del
+frente. Si el modelo no lo distingue allí, busca en el dorso, la toma a
+contraluz y, cuando se agrega, el detalle. El informe guarda el número
+observado cuando puede transcribirlo completo. El número leído no se valida
+contra registros ni prueba autenticidad.
 
 El informe distingue la presencia visible de una banda o un hilo de su
 comportamiento al inclinar el billete. La toma a contraluz aporta evidencia

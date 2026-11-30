@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/catalog.dart';
+import '../services/ai_account.dart';
 import '../services/platform_services.dart';
 import '../services/app_banner.dart';
 import 'app.dart';
@@ -128,16 +129,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
           children: [
-            FilledButton.icon(
-              onPressed: () => openScreen(context, const AiReviewScreen()),
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: Text(
-                m.locale == 'es' ? 'Analizar con IA' : 'Analyze with AI',
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
-              m.t('menu_subtitle'),
+              switch (m.locale) {
+                'es' => 'Revisá un billete',
+                'en' => 'Check a banknote',
+                _ => m.t('menu_subtitle'),
+              },
               style: Theme.of(context).textTheme.headlineLarge
                   ?.copyWith(fontSize: 34, height: 1.15),
             ),
@@ -161,7 +158,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              m.t('menu_guided_review'),
+                              switch (m.locale) {
+                                'es' => 'Revisión manual',
+                                'en' => 'Manual review',
+                                _ => m.t('menu_guided_review'),
+                              },
                               style: const TextStyle(
                                 color: Color(0xfff5f3eb),
                                 fontSize: 22,
@@ -171,7 +172,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              m.t('guided_review_subtitle'),
+                              switch (m.locale) {
+                                'es' => 'Comprobá las medidas de seguridad paso a paso.',
+                                'en' =>
+                                  'Check the security features step by step.',
+                                _ => m.t('guided_review_subtitle'),
+                              },
                               style: const TextStyle(
                                 color: Color(0xffa6c5bc),
                                 fontSize: 13,
@@ -195,6 +201,29 @@ class _HomeScreenState extends State<HomeScreen> {
             Card(
               color: const Color(0xff123e33),
               child: ListTile(
+                contentPadding: const EdgeInsets.all(24),
+                leading: const Icon(
+                  Icons.document_scanner_outlined,
+                  color: Color(0xffc6f36c),
+                  size: 36,
+                ),
+                title: Text(
+                  m.locale == 'es' ? 'Análisis con IA' : 'AI analysis',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                subtitle: Text(
+                  m.locale == 'es'
+                      ? 'Sacá fotos del billete y recibí un informe de las señales visibles.'
+                      : 'Take photos of the note and get a report on visible features.',
+                ),
+                trailing: const Icon(Icons.arrow_forward_rounded),
+                onTap: () => openScreen(context, const AiReviewScreen()),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              color: const Color(0xff123e33),
+              child: ListTile(
                 minTileHeight: 144,
                 contentPadding: const EdgeInsets.all(24),
                 leading: const Icon(Icons.public_rounded, size: 36),
@@ -209,31 +238,35 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             SectionLabel(m.t('menu_quick_tools')),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: ToolCard(
-                    title: m.t('menu_uv'),
-                    icon: Icons.flare_rounded,
-                    color: const Color(0xff10382e),
-                    onTap: () => openScreen(
-                      context,
-                      const LightScreen(watermark: false),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ToolCard(
+                      title: m.t('menu_uv'),
+                      icon: Icons.flare_rounded,
+                      color: const Color(0xff10382e),
+                      onTap: () => openScreen(
+                        context,
+                        const LightScreen(watermark: false),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ToolCard(
-                    title: m.t('menu_watermark'),
-                    icon: Icons.water_drop_outlined,
-                    color: const Color(0xff10382e),
-                    onTap: () =>
-                        openScreen(context, const LightScreen(watermark: true)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ToolCard(
+                      title: m.t('menu_watermark'),
+                      icon: Icons.water_drop_outlined,
+                      color: const Color(0xff10382e),
+                      onTap: () => openScreen(
+                        context,
+                        const LightScreen(watermark: true),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             if (!s.adsRemoved) ...[
@@ -1353,6 +1386,13 @@ class SettingsScreen extends StatelessWidget {
         screen: 'about',
         placement: 'main_menu',
         children: [
+          if (AiAccount.endpoint.isNotEmpty)
+            ActionTile(
+              title: m.locale == 'es' ? 'Cuenta' : 'Account',
+              icon: Icons.account_circle_outlined,
+              onTap: () =>
+                  openScreen(context, const AiReviewScreen(accountOnly: true)),
+            ),
           SectionLabel(m.t('language_label')),
           OutlinedButton.icon(
             onPressed: () => _language(context),

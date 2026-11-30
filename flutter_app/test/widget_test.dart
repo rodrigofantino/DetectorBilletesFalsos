@@ -24,12 +24,87 @@ void main() {
   late AppModel model;
   late PlatformServices services;
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'account_onboarding_seen': true});
     final prefs = await SharedPreferences.getInstance();
     catalog = Catalog();
     await catalog.load();
     model = AppModel(catalog, prefs, systemLocale: 'es-AR');
     services = PlatformServices(prefs);
+  });
+
+  testWidgets('Onboarding explains three features and remembers completion', (
+    tester,
+  ) async {
+    await model.prefs.remove('account_onboarding_seen');
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = BanknoteApp(model: model, services: services);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    final progress = find.bySemanticsLabel('Progreso de la introducción');
+    expect(tester.getSemantics(progress).value, '1 de 3');
+    expect(find.text('Revisión asistida'), findsOneWidget);
+
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(progress).value, '2 de 3');
+    expect(find.text('Análisis automático con IA'), findsOneWidget);
+
+    await tester.drag(find.byType(PageView), const Offset(-250, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(progress).value, '3 de 3');
+    expect(find.text('Catálogo y herramientas'), findsOneWidget);
+    expect(find.text(model.t('menu_uv')), findsOneWidget);
+    expect(find.text(model.t('menu_watermark')), findsOneWidget);
+
+    await tester.tap(find.text('Atrás'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(progress).value, '2 de 3');
+
+    await tester.tap(find.text('Saltar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(model.prefs.getBool('account_onboarding_seen'), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Quick tools have equal tap targets with wrapped labels', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(BanknoteApp(model: model, services: services));
+    await tester.scrollUntilVisible(find.text(model.t('menu_watermark')), 200);
+    await tester.pumpAndSettle();
+
+    Rect tapTarget(String label) => tester.getRect(
+      find.descendant(
+        of: find.widgetWithText(ToolCard, label),
+        matching: find.byType(InkWell),
+      ),
+    );
+
+    final uv = tapTarget(model.t('menu_uv'));
+    final watermark = tapTarget(model.t('menu_watermark'));
+    expect(uv.size, watermark.size);
+    expect(uv.top, watermark.top);
+    expect(
+      tester.getBottomLeft(find.text(model.t('menu_watermark'))).dy,
+      lessThan(watermark.bottom),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Manual selection and observations reach result exactly once', (
@@ -41,7 +116,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(BanknoteApp(model: model, services: services));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(model.t('menu_guided_review')));
+    await tester.tap(find.text('Revisión manual'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(model.t('review_manual_option')));
     await tester.pumpAndSettle();
@@ -153,6 +228,9 @@ void main() {
       find.byKey(const Key('capture')),
       matchesGoldenFile('goldens/home.png'),
     );
+    await tester.tap(find.text('Análisis con IA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Analizar con IA'), findsOneWidget);
   });
 
   testWidgets(

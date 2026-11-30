@@ -48,6 +48,9 @@ app.*.map.json
 .widget_preview/
 /config/local-defines.json
 /config/firebase_options.json
+/config/*-auth-defines.json
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
 /design/runtime/
 /design/generated/
 /.codex/

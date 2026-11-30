@@ -7,6 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../core/app_model.dart';
 import '../services/platform_services.dart';
 import '../services/click_sound.dart';
+import '../services/ai_account.dart';
+import 'ai_review.dart';
+import 'onboarding.dart';
 import 'screens.dart';
 
 const appDisplayName = 'Fake Banknote Detector';
@@ -38,7 +41,7 @@ class BanknoteApp extends StatelessWidget {
               : TextDirection.ltr,
           child: child!,
         ),
-        home: const HomeScreen(),
+        home: const _AccountWelcome(),
       ),
     ),
   );
@@ -52,6 +55,52 @@ class BanknoteApp extends StatelessWidget {
     return GlobalMaterialLocalizations.delegate.isSupported(locale)
         ? locale
         : const Locale('en');
+  }
+}
+
+class _AccountWelcome extends StatefulWidget {
+  const _AccountWelcome();
+
+  @override
+  State<_AccountWelcome> createState() => _AccountWelcomeState();
+}
+
+class _AccountWelcomeState extends State<_AccountWelcome> {
+  static const _seenKey = 'account_onboarding_seen';
+  bool completed = false;
+
+  void _finish() {
+    if (!mounted) return;
+    unawaited(AppScope.of(context).model.prefs.setBool(_seenKey, true));
+    setState(() => completed = true);
+  }
+
+  Future<void> _openSignIn() async {
+    final finished = await openScreen<bool>(
+      context,
+      Builder(
+        builder: (routeContext) => AiReviewScreen(
+          onboardingDone: () {
+            if (ModalRoute.of(routeContext)?.isCurrent == true) {
+              Navigator.of(routeContext).pop(true);
+            }
+          },
+        ),
+      ),
+    );
+    if (finished == true) _finish();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = AppScope.of(context).model.prefs;
+    if (completed || prefs.getBool(_seenKey) == true) {
+      return const HomeScreen();
+    }
+    return OnboardingScreen(
+      onDone: _finish,
+      onSignIn: AiAccount.endpoint.isEmpty ? null : _openSignIn,
+    );
   }
 }
 

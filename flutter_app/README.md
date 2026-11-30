@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.113** (Android versionCode **2113**). El número supera
+La versión Flutter es **2.114** (Android versionCode **2114**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.113.0+2113`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.114.0+2114`.
 
 ## Abrir en VS Code
 
@@ -24,8 +24,33 @@ La carpeta local `.codex/` y `run_codex_full_permisions.bat` están en la raíz
 padre del repositorio, junto a `flutter_app/`. El BAT usa su propia ubicación
 como directorio de Codex mediante `%~dp0`; ambos quedan fuera de Git.
 **Android · Firebase local** usa el archivo de configuración ignorado explicado
-más abajo. **Web · UI preview** permite revisar la interfaz; cámara, anuncios,
-compras y brillo son integraciones Android.
+más abajo. **Web · UI preview** permite revisar la interfaz en el navegador.
+
+## Probar y exportar para iOS
+
+1. Abrir `flutter_app/` en VS Code. Desde la terminal integrada ejecutar
+   `flutter pub get` y `open ios/Runner.xcworkspace`.
+2. En Xcode, seleccionar **Runner → Signing & Capabilities**, activar
+   **Automatically manage signing** y elegir el equipo de Apple Developer.
+   El identificador es `com.appsimple.fakebanknotedetector`. Usar ese mismo
+   identificador al crear la ficha en App Store Connect.
+3. Seleccionar el iPhone conectado en la barra de estado de VS Code, elegir
+   **iOS · debug** en **Run and Debug** y presionar F5. Para el simulador,
+   abrirlo desde Xcode y seleccionarlo en la misma barra de estado.
+4. Para TestFlight o App Store, registrar el bundle ID y crear la ficha de la
+   app en App Store Connect. Ejecutar `flutter build ipa --release` en la
+   terminal de VS Code. El archivo queda en `build/ios/archive/` y el IPA
+   en `build/ios/ipa/`. Se puede subir el IPA desde Transporter o abrir el
+   archivo en Xcode y usar **Distribute App**.
+
+La configuración de iOS requiere iOS 15 o superior y usa Swift Package Manager.
+La primera compilación descarga las dependencias nativas. La cámara del flujo
+de IA tiene permiso de iOS y requiere un backend configurado para el análisis.
+Las funciones de Google Play, ML Kit, brillo, anuncios y analítica de Android
+quedan pendientes de integración en iOS. El manifiesto usa el identificador
+de muestra de Google para iOS y los anuncios están desactivados en esa
+plataforma. Para activar publicidad, crear la app iOS en AdMob y configurar
+su ID de aplicación y sus propias unidades de banner e intersticial.
 
 ## Funciones conservadas
 
@@ -69,6 +94,37 @@ las transacciones confirmadas se reconocen. En depuración sólo se usan
 anuncios de prueba; en release se conservan los IDs originales.
 
 ## Firebase local
+
+El acceso de producción a IA usa Google o Apple a través de Firebase
+Authentication. La primera vez que se abre, la app presenta tres pantallas
+sobre la revisión asistida, el análisis con IA, el catálogo y los visores.
+Con el backend configurado, la última pantalla ofrece iniciar sesión. El
+usuario puede saltar la introducción y usar el catálogo y las herramientas
+manuales. El backend acredita dos usos al crear la cuenta Firebase por primera
+vez.
+
+Habilitá ambos proveedores en el mismo proyecto Firebase configurado en el
+backend. Registrá cada bundle ID y package Android que se vaya a distribuir,
+con las huellas de la firma correspondiente. En Apple Developer habilitá
+Sign in with Apple para el identificador iOS. Para el flujo de Apple que
+usa el navegador, configurá el Services ID y el callback que muestra Firebase.
+
+Pasá los valores del SDK de la plataforma con `--dart-define-from-file`.
+El archivo local debe incluir `AI_BACKEND_URL`, `AI_FIREBASE_OPTIONS`
+(una cadena JSON con `apiKey`, `appId`, `messagingSenderId`, `projectId`
+y `authDomain`), `AI_GOOGLE_CLIENT_ID` (cliente iOS) y
+`AI_GOOGLE_SERVER_CLIENT_ID` (cliente OAuth web).
+En iOS configurá también `AI_GOOGLE_REVERSED_CLIENT_ID` en el archivo
+local ignorado `ios/Flutter/Auth.local.xcconfig`, con el esquema del cliente
+iOS que entrega Firebase. El archivo de opciones de un Android y el de
+un iPhone usan los identificadores de sus respectivas aplicaciones.
+Configurá `AI_APPLE_ENTITLEMENTS = Runner/Runner.entitlements` en ese mismo
+archivo para firmar iOS con la capacidad de Apple. Activá `AI_APPLE_ENABLED`
+cuando estén configurados el inicio de sesión y la revocación de Apple.
+Para ofrecerlo también en Android, activá
+`AI_APPLE_ANDROID_ENABLED` tras verificar allí el flujo web.
+
+La configuración de Authentication es independiente de la de Analytics.
 
 La app funciona offline sin configuración Firebase. La analítica queda
 desactivada si no se proporciona la configuración válida del proyecto

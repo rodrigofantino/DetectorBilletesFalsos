@@ -1,0 +1,23 @@
+# Estado de los pendientes
+
+- [x] Configurar Sign in with Apple en Apple Developer y Firebase. El enlace generado por Firebase abre la pantalla de inicio de Apple con el Services ID y la URL de retorno configurados.
+- [ ] Probar inicio, revocación y eliminación con una cuenta Apple descartable. La actualización de prueba está instalada en el iPhone con el botón habilitado para esa compilación. El botón sigue oculto en la configuración normal.
+- [ ] Terminar la prueba en el iPhone. Se confirmó el acceso con Google, la aparición de dos créditos de bienvenida en su momento y la lectura del saldo editado de 49. Falta confirmar el historial en el dispositivo.
+- [ ] Probar la eliminación con una cuenta real de prueba. Las pruebas automatizadas confirman que se borran el saldo y los informes.
+- [ ] Verificar la recuperación de saldo e historial con la misma cuenta en el simulador iPhone 17 abierto en la Mac. El backend ya se probó con dos sesiones del mismo UID.
+- [x] Pedir frente, dorso y contraluz antes de identificar y analizar.
+- [x] Quitar del informe el botón de agregar contraluz.
+- [x] Buscar el número de serie en las demás fotos si el frente no permite leerlo.
+- [x] Probar con cámara y modelo simulados las tres fotos, el rechazo de imágenes ajenas y el detalle opcional.
+- [x] Desplegar el backend de tres fotos como revisión de prueba `banknote-api-00004-yij` e instalar la actualización release firmada en el iPhone. Se comprobó que abre sin depurador. La revisión anterior sigue recibiendo el 100 % del tráfico habitual.
+- [ ] Probar las tres fotos con un billete físico en el iPhone conectado a la revisión de prueba.
+- [x] Analizar billetes fuera del catálogo con medidas de seguridad publicadas por el emisor y presentar el informe habitual con fuentes oficiales.
+- [x] Conservar el registro de billetes externos en la bandeja de sugerencias.
+- [x] Registrar en Firebase las huellas SHA-1 y SHA-256 del certificado de firma de Google Play. La firma del APK local coincide con la informada por Play Console y el cliente OAuth contiene la SHA-1.
+- [ ] Probar Google Sign-In con una instalación de Android firmada con ese certificado. Se compiló el APK x86_64, pero el emulador Android quedó fuera de línea en dos arranques.
+- [x] Publicar la [página de solicitud de eliminación](https://fake-bill-detector-account-deletion.rainycicada64.chatgpt.site/) y verificar el acceso público.
+- [x] Igualar las dimensiones de Detector UV y Visor de marca de agua con texto largo.
+- [x] Rediseñar el onboarding en tres pantallas con indicadores y navegación por botones o deslizamiento.
+- [x] Explicar en el onboarding la revisión asistida, el catálogo, el análisis con IA y los dos visores.
+- [x] Mostrar progreso circular durante la identificación con IA.
+- [x] Mostrar «Autenticidad según lo observado» en el informe de IA.

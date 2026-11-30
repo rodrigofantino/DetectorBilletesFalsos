@@ -39,12 +39,14 @@ godot/export/
 godot/*.translation
 
 # Signing / secrets
+/keystore/
 keys posibles/
 run_codex_full_permisions.bat
 /.codex/
 *.keystore
 *.jks
 *.p12
+*.p8
 *.pem
 *.keystore.bak
 
