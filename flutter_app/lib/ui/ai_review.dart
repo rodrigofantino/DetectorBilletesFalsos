@@ -19,16 +19,47 @@ import 'account_sign_in_buttons.dart';
 import 'ai_capture.dart';
 import 'app.dart';
 
+String? genericReviewTitle(
+  Map? metadata, {
+  required String Function(String) countryLabel,
+  required String Function(String) currencyLabel,
+}) {
+  if (metadata == null) return null;
+  String? value(String key) {
+    final raw = metadata[key];
+    if (raw is! String || raw.trim().isEmpty) return null;
+    return raw.trim();
+  }
+
+  final currency = value('currency');
+  final localizedCurrency = currency == null
+      ? null
+      : RegExp(r'^[A-Za-z]{3}$').hasMatch(currency)
+      ? currencyLabel(currency)
+      : currency;
+  final denomination = [
+    value('denomination'),
+    localizedCurrency,
+  ].whereType<String>().join(' ');
+  final country = value('country');
+  final title = [
+    value('issuer'),
+    country == null ? null : countryLabel(country),
+    denomination.isEmpty ? null : denomination,
+    value('series'),
+    value('issueYear'),
+  ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+  return title.isEmpty ? null : title;
+}
+
 class AiReviewScreen extends StatefulWidget {
   const AiReviewScreen({
     super.key,
     this.onboardingDone,
-    this.accountOnly = false,
     this.autoStartAfterSignIn = true,
   });
 
   final VoidCallback? onboardingDone;
-  final bool accountOnly;
   final bool autoStartAfterSignIn;
 
   @override
@@ -223,7 +254,6 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     if (mounted &&
         widget.autoStartAfterSignIn &&
         widget.onboardingDone == null &&
-        !widget.accountOnly &&
         (account?['premium'] == true ||
             (account?['credits'] as int? ?? 0) > 0)) {
       await startAnalysis();
@@ -284,16 +314,35 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   String? outsideNoteLabel(Map? review) {
     final metadata = review?['metadata'];
     if (metadata is! Map) return null;
+    final country = metadata['country']?.toString().trim();
     final denomination = [
-      metadata['denomination'],
-      if (metadata['currency'] case final String code) code.toUpperCase(),
-    ].whereType<String>().map((value) => value.toUpperCase()).join(' ');
+      metadata['denomination']?.toString().trim(),
+      metadata['currency']?.toString().trim().toUpperCase(),
+    ].whereType<String>().where((value) => value.isNotEmpty).join(' ');
+    final series = metadata['series']?.toString().trim();
     return [
-      metadata['country'],
+      country,
       denomination,
-      metadata['series'],
+      series,
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
   }
+
+  String? genericReviewLabel(Map? metadata) {
+    final model = AppScope.of(context).model;
+    return genericReviewTitle(
+      metadata,
+      countryLabel: model.countryLabel,
+      currencyLabel: model.currencyLabel,
+    );
+  }
+
+  String featurePhotoLabel(Map feature) => switch (feature['photo']) {
+    'front' => '\n${AppScope.of(context).model.t('ai_copy_036')}',
+    'back' => '\n${AppScope.of(context).model.t('ai_copy_037')}',
+    'detail' => '\n${AppScope.of(context).model.t('ai_copy_038')}',
+    'backlight' => '\n${AppScope.of(context).model.t('ai_copy_039')}',
+    _ => '',
+  };
 
   Iterable<({String url, String title})> outsideSources(Map? review) sync* {
     for (final source
@@ -395,6 +444,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         'countryHint': countryHint,
       if (recentNoteIds.isNotEmpty) 'recentNoteIds': recentNoteIds,
       'outsideCatalogReview': true,
+      'genericReview': true,
       'serialInReport': true,
     });
   });
@@ -409,9 +459,12 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       return;
     }
     final outside = identity['outsideCatalog'] as Map?;
+    final genericReview = identity['genericReview'] as Map?;
     final candidates = identity['candidates'] as List;
     final String noteId;
-    if (outside?['noteId'] case final String id) {
+    if (genericReview?['noteId'] case final String id) {
+      noteId = id;
+    } else if (outside?['noteId'] case final String id) {
       noteId = id;
     } else if (identity['status'] == 'outside_catalog' && outside != null) {
       showOutsideCatalogReference(outside);
@@ -506,7 +559,12 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 title: Text(switch (model.catalog.byId('${entry['noteId']}')) {
                   final Banknote banknote => noteLabel(banknote),
                   _ =>
-                    outsideNoteLabel(
+                    genericReviewLabel(
+                          (entry['report']?['genericReview']
+                                  as Map?)?['metadata']
+                              as Map?,
+                        ) ??
+                        outsideNoteLabel(
                           entry['report']?['outsideCatalog'] as Map?,
                         ) ??
                         '${entry['noteId']}',
@@ -863,28 +921,43 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   }) {
     final report = entry['report'] as Map;
     final outside = report['outsideCatalog'] as Map?;
+    final genericReview = report['genericReview'] as Map?;
+    final genericMetadata = genericReview?['metadata'] as Map?;
+    final genericObservation = genericReview?['observation'];
     final note = AppScope.of(context).model.catalog.byId('${entry['noteId']}');
     final noteTitle = note == null
-        ? outsideNoteLabel(outside)
+        ? genericReviewLabel(genericMetadata) ?? outsideNoteLabel(outside)
         : noteLabel(note);
     final sources = [
       if (note != null)
         (url: note.sourceUrl, title: note.source)
+      else if (genericReview != null)
+        ...outsideSources(genericReview)
       else
         ...outsideSources(outside),
     ];
-    final features = (report['features'] as List).cast<Map>();
-    final observed = features
-        .where(
-          (feature) => {
-            'consistent',
-            'partial',
-            'inconsistent',
-          }.contains(feature['status']),
-        )
-        .toList();
-    final pending = features.where((feature) => !observed.contains(feature));
-    final visualConfidence = report['confidenceScope'] == 'visual_observations';
+    final genericMode = genericReview != null;
+    final features = genericMode
+        ? (genericReview['features'] as List? ?? const [])
+              .whereType<Map>()
+              .toList()
+        : (report['features'] as List? ?? const []).whereType<Map>().toList();
+    final observed = genericMode
+        ? features
+        : features
+              .where(
+                (feature) => {
+                  'consistent',
+                  'partial',
+                  'inconsistent',
+                }.contains(feature['status']),
+              )
+              .toList();
+    final pending = genericMode
+        ? const <Map>[]
+        : features.where((feature) => !observed.contains(feature));
+    final visualConfidence =
+        !genericMode && report['confidenceScope'] == 'visual_observations';
     final statuses = {for (final feature in observed) feature['status']};
     final (assessment, level) = switch (statuses) {
       _ when statuses.contains('inconsistent') => (
@@ -910,9 +983,13 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           if (noteTitle != null)
-            Text(noteTitle, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              noteTitle,
+              softWrap: true,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           Text(disclaimer),
-          if (report.containsKey('serialNumber')) ...[
+          if (!genericMode && report.containsKey('serialNumber')) ...[
             const SizedBox(height: 10),
             Text(
               '${AppScope.of(context).model.t('ai_copy_029')}: '
@@ -920,9 +997,20 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
-          const SizedBox(height: 24),
-          _ObservationPanel(title: meter, label: assessment, level: level),
-          const SizedBox(height: 24),
+          if (genericMode) ...[
+            if (genericObservation is String &&
+                genericObservation.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                genericObservation,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ],
+          ] else ...[
+            const SizedBox(height: 24),
+            _ObservationPanel(title: meter, label: assessment, level: level),
+            const SizedBox(height: 24),
+          ],
           Text(
             AppScope.of(context).model.t('ai_copy_031'),
             style: Theme.of(context).textTheme.titleLarge,
@@ -936,36 +1024,36 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
           for (final feature in observed)
             Card(
               child: ListTile(
-                title: Text('${feature['name']}'),
-                leading: Icon(
-                  switch (feature['status']) {
-                    'consistent' => Icons.check_circle_outline,
-                    'partial' => Icons.visibility_outlined,
-                    _ => Icons.error_outline,
-                  },
-                  color: switch (feature['status']) {
-                    'consistent' => _reportGreen,
-                    'partial' => _reportYellow,
-                    _ => _reportRed,
-                  },
+                title: Text(
+                  '${feature['name'] ?? AppScope.of(context).model.t('ai_copy_031')}',
                 ),
+                leading: genericMode
+                    ? const Icon(Icons.visibility_outlined)
+                    : Icon(
+                        switch (feature['status']) {
+                          'consistent' => Icons.check_circle_outline,
+                          'partial' => Icons.visibility_outlined,
+                          _ => Icons.error_outline,
+                        },
+                        color: switch (feature['status']) {
+                          'consistent' => _reportGreen,
+                          'partial' => _reportYellow,
+                          _ => _reportRed,
+                        },
+                      ),
                 subtitle: Text(
-                  '${switch (feature['status']) {
-                    'consistent' => AppScope.of(context).model.t('ai_copy_032'),
-                    'partial' => AppScope.of(context).model.t('ai_copy_033'),
-                    'inconsistent' => AppScope.of(context).model.t('ai_copy_034'),
-                    _ => AppScope.of(context).model.t('ai_copy_035'),
-                  }}\n${feature['observation']}${switch (feature['photo']) {
-                    'front' => '\n${AppScope.of(context).model.t('ai_copy_036')}',
-                    'back' => '\n${AppScope.of(context).model.t('ai_copy_037')}',
-                    'detail' => '\n${AppScope.of(context).model.t('ai_copy_038')}',
-                    'backlight' => '\n${AppScope.of(context).model.t('ai_copy_039')}',
-                    _ => '',
-                  }}',
+                  genericMode
+                      ? '${feature['observation'] ?? ''}${featurePhotoLabel(feature)}'
+                      : '${switch (feature['status']) {
+                          'consistent' => AppScope.of(context).model.t('ai_copy_032'),
+                          'partial' => AppScope.of(context).model.t('ai_copy_033'),
+                          'inconsistent' => AppScope.of(context).model.t('ai_copy_034'),
+                          _ => AppScope.of(context).model.t('ai_copy_035'),
+                        }}\n${feature['observation']}${featurePhotoLabel(feature)}',
                 ),
               ),
             ),
-          if (pending.isNotEmpty) ...[
+          if (!genericMode && pending.isNotEmpty) ...[
             const SizedBox(height: 16),
             Card(
               clipBehavior: Clip.antiAlias,
@@ -984,7 +1072,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               ),
             ),
           ],
-          if (onRefine != null) ...[
+          if (!genericMode && onRefine != null) ...[
             if (refining) const LinearProgressIndicator(),
             if (refinementError != null) Text(refinementError),
             if (report['detailAvailable'] == true &&
@@ -1013,11 +1101,10 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         isAndroid &&
         account?['creditProductId'] != null;
     final welcome = !GuestSession.enabled && widget.onboardingDone != null;
-    final accountOnly = !GuestSession.enabled && widget.accountOnly;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          welcome || accountOnly
+          welcome
               ? AppScope.of(context).model.t('ai_copy_041')
               : AppScope.of(context).model.t('ai_copy_042'),
         ),
@@ -1058,9 +1145,13 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 ),
               )
             else
-              Text(AppScope.of(context).model.t('ai_copy_091')),
+              Text(
+                AppScope.of(context).model
+                    .t('ai_copy_091')
+                    .replaceAll('{credits}', '$credits'),
+              ),
             const SizedBox(height: 12),
-            if (!accountOnly && (premium || credits > 0)) ...[
+            if (premium || credits > 0) ...[
               FilledButton.icon(
                 onPressed: busy
                     ? null
@@ -1104,8 +1195,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               icon: const Icon(Icons.history),
               label: Text(AppScope.of(context).model.t('ai_copy_014')),
             ),
-            if (canUsePlaySubscription &&
-                (!accountOnly || account?['subscriptionActive'] == true)) ...[
+            if (canUsePlaySubscription) ...[
               const SizedBox(height: 12),
               if (account?['subscriptionActive'] == true)
                 OutlinedButton(
@@ -1134,7 +1224,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 onPressed: busy ? null : recoverCredits,
                 child: Text(AppScope.of(context).model.t('ai_copy_096')),
               ),
-            if (accountOnly) ...[
+            if (account != null && !GuestSession.enabled) ...[
               OutlinedButton(
                 onPressed: busy ? null : () => run(signOut),
                 child: Text(AppScope.of(context).model.t('ai_copy_051')),
@@ -1150,7 +1240,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               onPressed: busy ? null : widget.onboardingDone,
               child: Text(AppScope.of(context).model.t('ai_copy_052')),
             ),
-          if (!welcome && !accountOnly && !premium && !canUsePlaySubscription)
+          if (!welcome && !premium && !canUsePlaySubscription)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(AppScope.of(context).model.t('ai_copy_097')),

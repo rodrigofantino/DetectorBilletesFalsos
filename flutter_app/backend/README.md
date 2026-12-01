@@ -120,6 +120,19 @@ identidad y las fuentes, incluso al abrir el informe desde el historial.
 La búsqueda y el registro de sugerencias no descuentan un crédito. El
 informe completo sigue la política de cobro y devolución de `/analyze`.
 
+Con `genericReview: true` en `/identify` y las tres fotos iniciales, el
+servidor puede devolver `genericReview.noteId` cuando falta una identificación
+exacta o una guía de seguridad de la serie. El cliente lo usa en `/analyze`
+con el mismo plan inicial para generar automáticamente el informe con las fotos
+iniciales. La misma llamada al modelo recupera emisor, región, moneda,
+denominación y año cuando se distinguen en las tomas. `report.genericReview`
+incluye la identidad, las medidas visibles o posibles y la foto que respalda
+cada observación. Si la evidencia es
+insuficiente, entrega un resultado con una indicación para mejorar la captura.
+El informe usa la misma reserva de crédito que un informe con referencia.
+Los candidatos sin verificar quedan en la bandeja interna para revisión con
+el emisor antes de cualquier incorporación al catálogo oficial.
+
 Para una identificación exacta devuelve también `captureRoles` y
 `detailFeature`. Enviá las fotos iniciales a `/analyze` con
 `reportStage: 'initial'` y roles `['front', 'back', 'backlight']`. El informe

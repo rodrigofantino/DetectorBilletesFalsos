@@ -37,9 +37,13 @@ function cell(row, text) {
 function render(suggestions) {
     for (const suggestion of suggestions) {
         const row = results.insertRow();
+        cell(row, suggestion.metadata.verification === 'unverified'
+            ? 'Identidad provisional'
+            : 'Referencia del emisor');
         for (const key of ['country', 'currency', 'denomination', 'series']) {
             cell(row, suggestion.metadata[key] ?? '');
         }
+        cell(row, suggestion.metadata.issuer ?? '');
         cell(row, suggestion.sightings);
         const date = new Date(suggestion.lastSeen);
         cell(row, Number.isNaN(date.valueOf()) ? '' : date.toLocaleString());
@@ -143,8 +147,10 @@ PAGE_HTML = f"""<!doctype html>
   <section aria-label="Sugerencias">
     <table>
       <thead><tr>
+        <th scope="col">Origen de la identidad</th>
         <th scope="col">País</th><th scope="col">Moneda</th><th scope="col">Denominación</th>
-        <th scope="col">Serie</th><th scope="col">Registros</th><th scope="col">Último registro</th>
+        <th scope="col">Serie</th><th scope="col">Emisor</th>
+        <th scope="col">Registros</th><th scope="col">Último registro</th>
         <th scope="col">Fuentes oficiales</th>
       </tr></thead>
       <tbody id="results"></tbody>

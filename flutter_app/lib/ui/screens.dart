@@ -7,8 +7,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/catalog.dart';
-import '../services/ai_account.dart';
-import '../services/guest_session.dart';
 import '../services/platform_services.dart';
 import '../services/app_banner.dart';
 import 'app.dart';
@@ -1346,13 +1344,6 @@ class SettingsScreen extends StatelessWidget {
         screen: 'about',
         placement: 'main_menu',
         children: [
-          if (!GuestSession.enabled && AiAccount.endpoint.isNotEmpty)
-            ActionTile(
-              title: m.t('ai_copy_104'),
-              icon: Icons.account_circle_outlined,
-              onTap: () =>
-                  openScreen(context, const AiReviewScreen(accountOnly: true)),
-            ),
           SectionLabel(m.t('language_label')),
           OutlinedButton.icon(
             onPressed: () => _language(context),
