@@ -38,7 +38,7 @@ class OutsideCatalogTest(unittest.TestCase):
             ],
         })
 
-    def review(self, hint='ars'):
+    def review(self, hint='ars', **photos):
         return outside_catalog.review(
             self.photo, 'es', structured_response=self.structured, request_json=self.web,
             official_urls=[
@@ -46,7 +46,28 @@ class OutsideCatalogTest(unittest.TestCase):
                 ('USD', 'https://www.bep.gov/reference'),
             ],
             currency_hint=hint,
+            **photos,
         )
+
+    def test_all_three_photos_reach_vision_but_not_web_search(self):
+        self.structured.side_effect = [{'currency': 'ARS', 'denomination': 200}, self.structured.return_value]
+        photos = [self.photo, 'back-photo-content', 'backlit-photo-content']
+        result = self.review(None, back_image=photos[1], backlight_image=photos[2])
+        self.assertIsNotNone(result)
+        for call in self.structured.call_args_list:
+            self.assertEqual([part['image_url'].split(',', 1)[1] for part in call.args[0]
+                              if part['type'] == 'input_image'], photos)
+        for photo in photos:
+            self.assertNotIn(photo, str(self.web.call_args.kwargs['payload']))
+
+    def test_corroborated_identification_hint_skips_dedicated_photo_read(self):
+        result = self.review(None, identification_hint={'currency': 'ARS', 'denomination': 200,
+                                                         'issueYear': 2016})
+        self.assertIsNotNone(result)
+        self.structured.assert_called_once()
+        payload = self.web.call_args.kwargs['payload']
+        self.assertIn('200', str(payload))
+        self.assertIn('2016', str(payload))
 
     def test_search_sends_only_public_routing_data(self):
         result = self.review()
@@ -67,11 +88,28 @@ class OutsideCatalogTest(unittest.TestCase):
         self.assertEqual(payload['tools'][0]['filters']['allowed_domains'], ['bot.or.th'])
 
     def test_search_is_targeted_by_denomination_with_one_tool_call(self):
-        self.structured.side_effect = [{'currency': 'ARS', 'denomination': 200}, self.structured.return_value]
+        self.structured.side_effect = [{'currency': 'ARS', 'denomination': 200, 'issueYear': 2016}, self.structured.return_value]
         self.assertIsNotNone(self.review(None))
         payload = self.web.call_args.kwargs['payload']
         self.assertIn('200 ARS', payload['input'])
-        self.assertEqual(payload['max_tool_calls'], 2)
+        self.assertIn('printed issue year 2016', payload['input'])
+        self.assertEqual(payload['max_tool_calls'], 4)
+
+    def test_markdown_issue_heading_can_use_an_inline_issuer_citation(self):
+        part = self.web.return_value['output'][1]['content'][0]
+        label = 'Official reference'
+        part['text'] = part['text'].replace('ISSUE:', '### **ISSUE:**').replace(self.issuer, label)
+        index = part['text'].index(label)
+        part['annotations'][0].update(start_index=index, end_index=index + len(label))
+        result = self.review()
+        self.assertEqual(result['metadata']['series'], 'Fauna Argentina')
+        self.assertEqual(result['sources'][0]['url'], self.issuer)
+        self.assertEqual(result['securityFeatures'], ['Watermark shows a whale in transmitted light.'])
+
+    def test_incomplete_search_can_be_retried(self):
+        self.web.return_value['status'] = 'incomplete'
+        with self.assertRaises(outside_catalog.SearchUnavailable):
+            self.review()
 
     def test_rejects_untrusted_hint_without_web_call(self):
         self.assertIsNone(self.review('ARS AS123456'))

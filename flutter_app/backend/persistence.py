@@ -4,18 +4,21 @@ from contextlib import closing, contextmanager
 
 
 PRIMARY_KEYS = {
+    'guest_trial_locks': ('id',),
+    'guest_play_receipts': ('token_hash',),
     'users': ('id',),
     'reports': ('user_id', 'id'),
     'purchases': ('token',),
     'identification_usage': ('user_id', 'day'),
     'identifications': ('user_id', 'id'),
     'premium_users': ('user_id',),
+    'play_subscriptions': ('user_id', 'token_hash'),
     'premium_reservations': ('user_id', 'report_id'),
     'catalog_suggestions': ('id',),
     'deleted_accounts': ('id',),
 }
 
-USER_COLLECTIONS = ('reports', 'identification_usage', 'identifications', 'premium_reservations')
+USER_COLLECTIONS = ('reports', 'identification_usage', 'identifications', 'premium_reservations', 'play_subscriptions')
 
 
 @contextmanager
@@ -39,6 +42,10 @@ class SqliteStore:
         with sqlite_transaction(self.path) as connection:
             for table in (*USER_COLLECTIONS, 'purchases', 'premium_users'):
                 connection.execute(f'DELETE FROM {table} WHERE user_id=?', (user,))
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_ad_entitlements'"
+            ).fetchone():
+                connection.execute('DELETE FROM play_ad_entitlements WHERE user_id=?', (user,))
             connection.execute('DELETE FROM users WHERE id=?', (user,))
 
 
@@ -78,6 +85,12 @@ class SqliteSession:
             'SELECT * FROM reports WHERE user_id=? AND report IS NOT NULL '
             'ORDER BY created_at DESC LIMIT 30', (user,),
         ).fetchall()
+
+    def play_subscriptions(self, user):
+        rows = self.connection.execute(
+            'SELECT * FROM play_subscriptions WHERE user_id=? AND superseded=0', (user,),
+        )
+        return [dict(row) for row in rows]
 
     def expired(self, table, user, cutoff):
         return ()  # SQLite recovers reservations under the single serving process at startup.
@@ -122,6 +135,7 @@ class FirestoreStore:
                 batch.commit()
         batch = self.client.batch()
         batch.delete(self.root.collection('premium_users').document(document_id(user)))
+        batch.delete(self.root.collection('play_ad_entitlements').document(document_id(user)))
         batch.delete(user_ref)
         batch.commit()
 
@@ -147,6 +161,10 @@ class FirestoreSession:
 
     def get(self, table, *keys):
         return self.read(self.reference(table, *keys))
+
+    def play_subscriptions(self, user):
+        rows = self.collection('play_subscriptions', user).stream(transaction=self.transaction)
+        return [row for item in rows if not (row := item.to_dict()).get('superseded')]
 
     def user_for_token(self, token):
         row = self.read(self.reference('tokens', token))

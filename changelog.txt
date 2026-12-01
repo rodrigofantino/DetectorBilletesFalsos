@@ -18,6 +18,7 @@ V.2.036_Added Ethiopia current birr banknotes with official NBE images and local
 V.2.112_Migrated the pre-v3 application to Flutter with a modern design while preserving the catalog and Android integrations
 V.2.113_Added AI banknote analysis with adaptive capture, visual reports, history and Premium access
 V.2.114_Added iOS and account sign-in, three-photo analysis with issuer references, and a guided introduction
+V.2.116_Added guest AI access, Play subscription recovery, and consent-gated AI usage analytics
 V.2.115_Refined onboarding and sign-in, updated app icons, and moved unlimited AI subscription messaging and purchase recovery into the appropriate screens
 V.2.035_Added Qatar current riyal banknotes with official QCB images and localized security reviews
 V.2.034_Added Ukraine current hryvnia banknotes with official NBU images and localized security reviews

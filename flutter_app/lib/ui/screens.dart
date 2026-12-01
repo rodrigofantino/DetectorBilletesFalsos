@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/catalog.dart';
 import '../services/ai_account.dart';
+import '../services/guest_session.dart';
 import '../services/platform_services.dart';
 import '../services/app_banner.dart';
 import 'app.dart';
@@ -130,11 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
           children: [
             Text(
-              switch (m.locale) {
-                'es' => 'Revisá un billete',
-                'en' => 'Check a banknote',
-                _ => m.t('menu_subtitle'),
-              },
+              m.t('menu_subtitle'),
               style: Theme.of(context).textTheme.headlineLarge
                   ?.copyWith(fontSize: 34, height: 1.15),
             ),
@@ -158,11 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              switch (m.locale) {
-                                'es' => 'Revisión manual',
-                                'en' => 'Manual review',
-                                _ => m.t('menu_guided_review'),
-                              },
+                              m.t('menu_guided_review'),
                               style: const TextStyle(
                                 color: Color(0xfff5f3eb),
                                 fontSize: 22,
@@ -172,12 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              switch (m.locale) {
-                                'es' => 'Comprobá las medidas de seguridad paso a paso.',
-                                'en' =>
-                                  'Check the security features step by step.',
-                                _ => m.t('guided_review_subtitle'),
-                              },
+                              m.t('guided_review_subtitle'),
                               style: const TextStyle(
                                 color: Color(0xffa6c5bc),
                                 fontSize: 13,
@@ -208,14 +196,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   size: 36,
                 ),
                 title: Text(
-                  m.locale == 'es' ? 'Análisis con IA' : 'AI analysis',
+                  m.t('ai_copy_102'),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                subtitle: Text(
-                  m.locale == 'es'
-                      ? 'Sacá fotos del billete y recibí un informe de las señales visibles.'
-                      : 'Take photos of the note and get a report on visible features.',
-                ),
+                subtitle: Text(m.t('ai_copy_103')),
                 trailing: const Icon(Icons.arrow_forward_rounded),
                 onTap: () => openScreen(context, const AiReviewScreen()),
               ),
@@ -1362,9 +1346,9 @@ class SettingsScreen extends StatelessWidget {
         screen: 'about',
         placement: 'main_menu',
         children: [
-          if (AiAccount.endpoint.isNotEmpty)
+          if (!GuestSession.enabled && AiAccount.endpoint.isNotEmpty)
             ActionTile(
-              title: m.locale == 'es' ? 'Cuenta' : 'Account',
+              title: m.t('ai_copy_104'),
               icon: Icons.account_circle_outlined,
               onTap: () =>
                   openScreen(context, const AiReviewScreen(accountOnly: true)),
@@ -1377,12 +1361,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           ActionTile(
-            title: m.locale == 'es'
-                ? 'Suscribite para tener análisis ilimitados con IA y quitar anuncios'
-                : 'Subscribe for unlimited AI analysis and remove ads',
-            subtitle: m.locale == 'es'
-                ? 'Todavía no disponible'
-                : 'Not available yet',
+            title: m.t('ai_copy_105'),
+            subtitle: m.t('ai_copy_106'),
             icon: FeatureIcons.aiAnalysis,
             onTap: () => openScreen(
               context,
@@ -1391,9 +1371,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           if (scope.services.hasPurchaseStore)
             ActionTile(
-              title: m.locale == 'es'
-                  ? 'Recuperar compras'
-                  : 'Restore purchases',
+              title: m.t('ai_copy_107'),
               icon: Icons.restore,
               onTap: scope.services.restoringPurchases
                   ? null
@@ -1425,7 +1403,7 @@ class SettingsScreen extends StatelessWidget {
           SectionLabel(m.t('about_title')),
           Text(m.t('about_body')),
           const SizedBox(height: 12),
-          Text(formatText(m.t('about_version_label'), ['2.115'])),
+          Text(formatText(m.t('about_version_label'), ['2.116'])),
         ],
       ),
     );
@@ -1436,22 +1414,12 @@ class SettingsScreen extends StatelessWidget {
     if (scope.services.restoringPurchases) return;
     final status = await scope.services.restorePurchases();
     if (!context.mounted) return;
-    final spanish = scope.model.locale == 'es';
+    final model = scope.model;
     final message = switch (status) {
-      PurchaseRestoreResult.restored =>
-        spanish ? 'Compras recuperadas.' : 'Purchases restored.',
-      PurchaseRestoreResult.none =>
-        spanish
-            ? 'No se encontraron compras para recuperar.'
-            : 'No purchases were found to restore.',
-      PurchaseRestoreResult.noAppStoreProducts =>
-        spanish
-            ? 'Esta versión no tiene compras de App Store para recuperar.'
-            : 'This version has no App Store purchases to restore.',
-      PurchaseRestoreResult.unavailable =>
-        spanish
-            ? 'No se pudo conectar con la tienda. Volvé a intentar.'
-            : 'Could not connect to the store. Try again.',
+      PurchaseRestoreResult.restored => model.t('ai_copy_108'),
+      PurchaseRestoreResult.none => model.t('ai_copy_109'),
+      PurchaseRestoreResult.noAppStoreProducts => model.t('ai_copy_110'),
+      PurchaseRestoreResult.unavailable => model.t('ai_copy_111'),
     };
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));

@@ -5,8 +5,8 @@ import 'dart:async';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/app_model.dart';
+import '../services/guest_session.dart';
 import '../services/platform_services.dart';
-import '../services/click_sound.dart';
 import '../services/ai_account.dart';
 import 'ai_review.dart';
 import 'onboarding.dart';
@@ -54,7 +54,9 @@ class BanknoteApp extends StatelessWidget {
               : TextDirection.ltr,
           child: child!,
         ),
-        home: _AccountWelcome(restoreAccountSession: restoreAccountSession),
+        home: GuestSession.enabled
+            ? const _GuestWelcome()
+            : _AccountWelcome(restoreAccountSession: restoreAccountSession),
       ),
     ),
   );
@@ -68,6 +70,32 @@ class BanknoteApp extends StatelessWidget {
     return GlobalMaterialLocalizations.delegate.isSupported(locale)
         ? locale
         : const Locale('en');
+  }
+}
+
+class _GuestWelcome extends StatefulWidget {
+  const _GuestWelcome();
+
+  @override
+  State<_GuestWelcome> createState() => _GuestWelcomeState();
+}
+
+class _GuestWelcomeState extends State<_GuestWelcome> {
+  static const _seenKey = 'guest_onboarding_seen';
+  bool _completed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = AppScope.of(context).model.prefs;
+    if (_completed || prefs.getBool(_seenKey) == true) {
+      return const HomeScreen();
+    }
+    return OnboardingScreen(
+      onDone: () {
+        unawaited(prefs.setBool(_seenKey, true));
+        setState(() => _completed = true);
+      },
+    );
   }
 }
 
@@ -235,7 +263,6 @@ class AppScope extends InheritedWidget {
 }
 
 Future<T?> openScreen<T>(BuildContext context, Widget screen) {
-  unawaited(ClickSound.play());
   return Navigator.of(context)
       .push<T>(MaterialPageRoute(builder: (_) => screen));
 }

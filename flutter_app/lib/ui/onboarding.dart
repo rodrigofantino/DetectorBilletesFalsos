@@ -41,9 +41,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final model = AppScope.of(context).model;
     final theme = Theme.of(context);
-    final spanish = model.locale == 'es';
     final intro = onboardingIntros[model.locale] ?? onboardingIntros['en']!;
-    String label(String es, String en) => spanish ? es : en;
 
     final pages = [
       _OnboardingPage(
@@ -53,27 +51,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         accent: const Color(0xffc6f36c),
       ),
       _OnboardingPage(
-        title: spanish ? 'Revisión asistida' : model.t('menu_guided_review'),
-        description: spanish
-            ? 'Elegí el billete y comprobá sus medidas de seguridad con instrucciones y referencias paso a paso.'
-            : model.t('guided_review_subtitle'),
+        title: model.t('menu_guided_review'),
+        description: model.t('guided_review_subtitle'),
         accent: const Color(0xffc6f36c),
       ),
       _OnboardingPage(
-        title: label('Análisis automático con IA', 'Automatic AI analysis'),
-        description: label(
-          'Fotografiá el frente, el dorso y el billete a contraluz. La IA identifica el billete y genera un informe de las medidas visibles.',
-          'Photograph the front, the back and the note held up to a light. AI identifies the note and reports on visible security features.',
-        ),
+        title: AppScope.of(context).model.t('ai_copy_053'),
+        description: AppScope.of(context).model.t('ai_copy_098'),
         icon: FeatureIcons.aiAnalysis,
         accent: const Color(0xff7de9cc),
       ),
       _OnboardingPage(
-        title: label('Catálogo y herramientas', 'Catalog and tools'),
-        description: label(
-          'Consultá imágenes y medidas de seguridad de billetes de distintos países. Usá la luz violeta como referencia visual y el visor de marca de agua como fondo luminoso.',
-          'Browse banknote images and security features from different countries. Use the violet light as a visual aid and the watermark viewer as a backlight.',
-        ),
+        title: AppScope.of(context).model.t('ai_copy_054'),
+        description: AppScope.of(context).model.t('ai_copy_099'),
         icon: FeatureIcons.catalog,
         accent: const Color(0xffd9c5ff),
         tools: [
@@ -100,14 +90,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       Expanded(
                         child: Semantics(
-                          label: label(
-                            'Progreso de la introducción',
-                            'Intro progress',
-                          ),
-                          value: label(
-                            '${_page + 1} de ${pages.length}',
-                            '${_page + 1} of ${pages.length}',
-                          ),
+                          label: AppScope.of(context).model.t('ai_copy_100'),
+                          value: AppScope.of(context).model.t('ai_copy_101'),
                           child: Row(
                             spacing: 5,
                             children: [
@@ -130,7 +114,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       const SizedBox(width: 16),
                       TextButton(
                         onPressed: widget.onDone,
-                        child: Text(label('Saltar', 'Skip')),
+                        child: Text(
+                          AppScope.of(context).model.t('ai_copy_055'),
+                        ),
                       ),
                     ],
                   ),
@@ -150,7 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => _goTo(_page - 1),
-                            child: Text(label('Atrás', 'Back')),
+                            child: Text(model.t('back')),
                           ),
                         ),
                       Expanded(
@@ -161,9 +147,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           child: Text(
                             last
                                 ? signIn == null
-                                      ? label('Empezar', 'Get started')
-                                      : label('Iniciar sesión', 'Sign in')
-                                : label('Siguiente', 'Next'),
+                                      ? AppScope.of(context).model
+                                            .t('ai_copy_056')
+                                      : AppScope.of(context).model
+                                            .t('ai_copy_057')
+                                : model.t('next'),
                           ),
                         ),
                       ),

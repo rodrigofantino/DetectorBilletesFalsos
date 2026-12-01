@@ -5,6 +5,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
@@ -12,13 +13,25 @@ import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ai_account.dart';
+import 'guest_session.dart';
+import 'play_ai_subscription.dart';
+
 enum PurchaseRestoreResult { restored, none, noAppStoreProducts, unavailable }
 
 /// Android integrations retained from the 2.108 application. Preview platforms
 /// deliberately keep working without Android advertising or camera.
 class PlatformServices extends ChangeNotifier {
-  PlatformServices(this.prefs) {
-    adsRemoved = prefs.getBool('purchase_remove_ads') ?? false;
+  PlatformServices(
+    this.prefs, {
+    Stream<String?> Function() subscriptionUserIds =
+        AiAccount.subscriptionUserIds,
+    Future<Map<String, dynamic>> Function(String) fetchAccount =
+        AiAccount.fetchAccount,
+  }) : _subscriptionUserIds = subscriptionUserIds,
+       _fetchAccount = fetchAccount {
+    _legacyAdsRemoved = prefs.getBool('purchase_remove_ads') ?? false;
+    adsRemoved = _legacyAdsRemoved;
     analyticsConsent = prefs.getBool('analytics_consent');
   }
 
@@ -43,7 +56,16 @@ class PlatformServices extends ChangeNotifier {
     'guide_step_answered': {'method'},
     'guide_completed': {'guide_kind'},
     'favorite_toggled': {'enabled'},
+    'ai_report_count_snapshot': {'completed_count'},
+    'ai_report_completed': {'completed_count'},
+    'ai_purchase_screen_view': {},
+    'ai_subscription_checkout_started': {},
+    'ai_subscription_verified': {},
   };
+  static const aiCompletedReportsBucketProperty = 'ai_report_count_bucket';
+  static const _aiCompletedReportIdsKey = 'ai_completed_report_ids';
+  static const _aiSubscriptionVerifiedKey = 'ai_subscription_verified';
+  static const _aiSubscriptionCheckoutKey = 'ai_subscription_checkout_started';
   static const allowedScreens = {
     'main_menu',
     'about',
@@ -59,6 +81,18 @@ class PlatformServices extends ChangeNotifier {
   };
 
   final SharedPreferences prefs;
+  final Stream<String?> Function() _subscriptionUserIds;
+  final Future<Map<String, dynamic>> Function(String) _fetchAccount;
+  bool _legacyAdsRemoved = false;
+  DateTime? _subscriptionAdsUntil;
+  String? _subscriptionUserId;
+  StreamSubscription<String?>? _subscriptionSessions;
+  AppLifecycleListener? _subscriptionLifecycle;
+  Timer? _subscriptionRefreshTimer;
+  Timer? _subscriptionAdsExpiry;
+  int _subscriptionAdsRevision = 0;
+  Future<void>? _subscriptionRefresh;
+  Future<void> _aiReportCountUpdate = Future<void>.value();
   bool adsRemoved = false;
   bool adsInitialized = false;
   bool analyticsAvailable = false;
@@ -81,6 +115,99 @@ class PlatformServices extends ChangeNotifier {
       isAndroid || (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
   bool get restoringPurchases => _purchaseRestore != null;
+
+  /// Applies the current Play benefit from an authenticated account response.
+  void updateSubscriptionAds(
+    Map<String, dynamic> account, {
+    required String userId,
+  }) {
+    if (_disposed || userId != _subscriptionUserId) return;
+    _subscriptionAdsRevision++;
+    final validUntil = account['subscriptionValidUntil'];
+    final expiry = account['subscriptionActive'] == true && validUntil is String
+        ? DateTime.tryParse(validUntil)
+        : null;
+    final now = DateTime.now();
+    _subscriptionAdsExpiry?.cancel();
+    _subscriptionAdsUntil = expiry != null && expiry.isAfter(now)
+        ? expiry
+        : null;
+    if (_subscriptionAdsUntil case final until?) {
+      _subscriptionAdsExpiry = Timer(until.difference(now), () {
+        _subscriptionAdsUntil = null;
+        _applyAdsEntitlement();
+      });
+    }
+    _applyAdsEntitlement();
+  }
+
+  @visibleForTesting
+  Future<void> startSubscriptionAdsMonitoring() {
+    final initial = Completer<void>();
+    void completeInitial() {
+      if (!initial.isCompleted) initial.complete();
+    }
+
+    void changeUser(String? userId) {
+      if (_disposed) return;
+      _subscriptionUserId = userId;
+      _subscriptionAdsRevision++;
+      _subscriptionRefresh = null;
+      _subscriptionAdsExpiry?.cancel();
+      _subscriptionAdsUntil = null;
+      _applyAdsEntitlement();
+      _scheduleSubscriptionRefresh();
+      unawaited(_refreshSubscriptionAds().whenComplete(completeInitial));
+    }
+
+    _subscriptionSessions = _subscriptionUserIds().listen(
+      changeUser,
+      onError: (Object _) => changeUser(null),
+      onDone: completeInitial,
+    );
+    _subscriptionLifecycle = AppLifecycleListener(
+      onResume: () {
+        _applyAdsEntitlement();
+        _scheduleSubscriptionRefresh();
+        unawaited(_refreshSubscriptionAds());
+      },
+      onPause: () => _subscriptionRefreshTimer?.cancel(),
+    );
+    return initial.future;
+  }
+
+  void _scheduleSubscriptionRefresh() {
+    _subscriptionRefreshTimer?.cancel();
+    if (_subscriptionUserId == null) return;
+    _subscriptionRefreshTimer = Timer.periodic(
+      const Duration(minutes: 2),
+      (_) => unawaited(_refreshSubscriptionAds()),
+    );
+  }
+
+  Future<void> _refreshSubscriptionAds() async {
+    final userId = _subscriptionUserId;
+    if (_disposed || userId == null) return;
+    final pending = _subscriptionRefresh;
+    if (pending != null) return pending;
+    final request = _loadSubscriptionAds(userId);
+    _subscriptionRefresh = request;
+    await request;
+    if (identical(_subscriptionRefresh, request)) _subscriptionRefresh = null;
+  }
+
+  Future<void> _loadSubscriptionAds(String userId) async {
+    final revision = _subscriptionAdsRevision;
+    try {
+      final account = await _fetchAccount(userId)
+          .timeout(const Duration(seconds: 8));
+      if (revision == _subscriptionAdsRevision) {
+        updateSubscriptionAds(account, userId: userId);
+      }
+    } catch (_) {
+      // Keep the existing verification until its deadline.
+    }
+  }
 
   static Future<Map<String, String>> readLegacyState() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return {};
@@ -115,7 +242,8 @@ class PlatformServices extends ChangeNotifier {
   Future<void> _initializeBilling() async {
     try {
       if (!await InAppPurchase.instance.isAvailable()) return;
-      if (await restorePurchases() == PurchaseRestoreResult.unavailable) {
+      if (await restorePurchases(userInitiated: false) ==
+          PurchaseRestoreResult.unavailable) {
         _message('purchase_unavailable');
       }
     } catch (_) {
@@ -123,10 +251,12 @@ class PlatformServices extends ChangeNotifier {
     }
   }
 
-  Future<PurchaseRestoreResult> restorePurchases() async {
+  Future<PurchaseRestoreResult> restorePurchases({
+    bool userInitiated = true,
+  }) async {
     final pending = _purchaseRestore;
     if (pending != null) return pending;
-    final restore = _restorePurchases();
+    final restore = _restorePurchases(userInitiated: userInitiated);
     _purchaseRestore = restore;
     _notify();
     try {
@@ -137,7 +267,9 @@ class PlatformServices extends ChangeNotifier {
     }
   }
 
-  Future<PurchaseRestoreResult> _restorePurchases() async {
+  Future<PurchaseRestoreResult> _restorePurchases({
+    required bool userInitiated,
+  }) async {
     if (!hasPurchaseStore) return PurchaseRestoreResult.unavailable;
     try {
       final store = InAppPurchase.instance;
@@ -163,12 +295,55 @@ class PlatformServices extends ChangeNotifier {
       );
       await _setAdsRemoved(owned);
       await _handlePurchases(response.pastPurchases, announceRestore: false);
-      return owned
-          ? PurchaseRestoreResult.restored
-          : PurchaseRestoreResult.none;
+      try {
+        final subscriptionRestored =
+            (!GuestSession.enabled || userInitiated) &&
+            await _restorePlaySubscription(response.pastPurchases);
+        return owned || subscriptionRestored
+            ? PurchaseRestoreResult.restored
+            : PurchaseRestoreResult.none;
+      } catch (_) {
+        return owned
+            ? PurchaseRestoreResult.restored
+            : PurchaseRestoreResult.unavailable;
+      }
     } catch (_) {
       return PurchaseRestoreResult.unavailable;
     }
+  }
+
+  Future<bool> _restorePlaySubscription(
+    List<GooglePlayPurchaseDetails> purchases,
+  ) async {
+    final subscriptions = purchases.where(
+      (purchase) =>
+          purchase.productID == playAiSubscriptionProduct &&
+          (purchase.status == PurchaseStatus.purchased ||
+              purchase.status == PurchaseStatus.restored),
+    );
+    if (subscriptions.isEmpty || AiAccount.endpoint.isEmpty) return false;
+    final userId = GuestSession.enabled
+        ? (await GuestSession.connect()).userId
+        : (await AiAccount.auth).currentUser?.uid;
+    if (userId == null) return false;
+    final account = await AiAccount.fetchAccount(userId);
+    if (account['playSubscriptionAvailable'] != true) return false;
+    final matching = subscriptions.where(
+      (purchase) =>
+          GuestSession.enabled ||
+          purchase.billingClientPurchase.obfuscatedAccountId ==
+              account['playAccountId'],
+    );
+    var restored = false;
+    for (final purchase in matching) {
+      final result = await AiAccount.redeemPlaySubscription(
+        userId,
+        purchase.verificationData.serverVerificationData,
+      );
+      updateSubscriptionAds(result, userId: userId);
+      restored |= result['subscriptionActive'] == true;
+    }
+    return restored;
   }
 
   Future<void> _handlePurchases(
@@ -205,9 +380,18 @@ class PlatformServices extends ChangeNotifier {
   }
 
   Future<void> _setAdsRemoved(bool value) async {
-    adsRemoved = value;
+    _legacyAdsRemoved = value;
+    _applyAdsEntitlement();
     await prefs.setBool('purchase_remove_ads', value);
-    if (value) {
+  }
+
+  void _applyAdsEntitlement() {
+    final removed =
+        _legacyAdsRemoved ||
+        (_subscriptionAdsUntil?.isAfter(DateTime.now()) ?? false);
+    if (adsRemoved == removed) return;
+    adsRemoved = removed;
+    if (removed) {
       _interstitial?.dispose();
       _interstitial = null;
     } else if (adsInitialized) {
@@ -218,7 +402,14 @@ class PlatformServices extends ChangeNotifier {
 
   Future<void> _initializeAds() async {
     try {
+      // Let an existing account suppress ads before the SDK requests one.
+      await startSubscriptionAdsMonitoring().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () {},
+      );
+      if (_disposed) return;
       await MobileAds.instance.initialize();
+      if (_disposed) return;
       adsInitialized = true;
       if (!adsRemoved) _loadInterstitial();
       _notify();
@@ -395,6 +586,9 @@ class PlatformServices extends ChangeNotifier {
       _analytics = FirebaseAnalytics.instanceFor(app: app);
       analyticsAvailable = true;
       await _analytics!.setAnalyticsCollectionEnabled(analyticsConsent == true);
+      if (analyticsConsent == true) {
+        await _syncAiCompletedReportsAnalytics(snapshot: true);
+      }
     } catch (_) {
       analyticsAvailable = false;
       _analytics = null;
@@ -402,12 +596,105 @@ class PlatformServices extends ChangeNotifier {
   }
 
   Future<void> setAnalyticsConsent(bool enabled) async {
+    final wasEnabled = analyticsConsent == true;
     analyticsConsent = enabled;
     await prefs.setBool('analytics_consent', enabled);
     if (_analytics != null) {
       await _analytics!.setAnalyticsCollectionEnabled(enabled);
     }
+    if (enabled && !wasEnabled) {
+      await _syncAiCompletedReportsAnalytics(snapshot: true);
+    }
     _notify();
+  }
+
+  Future<void> recordAiReportCompleted(String reportId) async {
+    if (reportId.isEmpty) return;
+    final previousUpdate = _aiReportCountUpdate;
+    final updateLock = Completer<void>();
+    _aiReportCountUpdate = updateLock.future;
+    try {
+      await previousUpdate;
+      final ids = prefs.getStringList(_aiCompletedReportIdsKey) ?? <String>[];
+      if (ids.contains(reportId)) return;
+      final count = ids.length + 1;
+      ids.add(reportId);
+      await prefs.setStringList(_aiCompletedReportIdsKey, ids);
+      await _syncAiCompletedReportsAnalytics(completedCount: count);
+    } catch (_) {
+      // Local analytics failures must never interrupt an AI report.
+    } finally {
+      updateLock.complete();
+    }
+  }
+
+  Future<void> trackAiPurchaseScreenView() => track('ai_purchase_screen_view');
+
+  Future<void> prepareAiSubscriptionCheckout() async {
+    try {
+      await prefs.setBool(_aiSubscriptionCheckoutKey, true);
+    } catch (_) {
+      // A local analytics failure must not interfere with Play Billing.
+    }
+  }
+
+  Future<void> cancelAiSubscriptionCheckout() async {
+    try {
+      await prefs.setBool(_aiSubscriptionCheckoutKey, false);
+    } catch (_) {
+      // A local analytics failure must not interfere with Play Billing.
+    }
+  }
+
+  Future<void> trackAiSubscriptionCheckoutStarted() =>
+      track('ai_subscription_checkout_started');
+
+  Future<void> trackAiSubscriptionVerified() async {
+    try {
+      if (prefs.getBool(_aiSubscriptionCheckoutKey) != true) return;
+      await prefs.setBool(_aiSubscriptionCheckoutKey, false);
+      if (analyticsConsent != true ||
+          !analyticsAvailable ||
+          prefs.getBool(_aiSubscriptionVerifiedKey) == true)
+        return;
+      await track('ai_subscription_verified');
+      await prefs.setBool(_aiSubscriptionVerifiedKey, true);
+    } catch (_) {
+      // A local analytics failure must not interfere with the verified benefit.
+    }
+  }
+
+  Future<void> _syncAiCompletedReportsAnalytics({
+    int? completedCount,
+    bool snapshot = false,
+  }) async {
+    if (!analyticsAvailable || analyticsConsent != true || _analytics == null) {
+      return;
+    }
+    final ids = prefs.getStringList(_aiCompletedReportIdsKey);
+    if (ids == null) {
+      await prefs.setStringList(_aiCompletedReportIdsKey, []);
+    }
+    final count = completedCount ?? ids?.length ?? 0;
+    final bucket = switch (count) {
+      <= 0 => '0',
+      1 => '1',
+      2 => '2',
+      _ => '3_plus',
+    };
+    try {
+      await _analytics!.setUserProperty(
+        name: aiCompletedReportsBucketProperty,
+        value: bucket,
+      );
+    } catch (_) {
+      // Analytics never blocks inspection or navigation.
+    }
+    if (snapshot) {
+      await track('ai_report_count_snapshot', {'completed_count': count});
+    } else if (completedCount != null) {
+      await track('ai_report_completed', {'completed_count': count});
+    }
   }
 
   static Map<String, Object> filterEventParameters(
@@ -460,6 +747,10 @@ class PlatformServices extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _purchaseSubscription?.cancel();
+    _subscriptionSessions?.cancel();
+    _subscriptionLifecycle?.dispose();
+    _subscriptionRefreshTimer?.cancel();
+    _subscriptionAdsExpiry?.cancel();
     _interstitial?.dispose();
     unawaited(setLightMode(false));
     super.dispose();

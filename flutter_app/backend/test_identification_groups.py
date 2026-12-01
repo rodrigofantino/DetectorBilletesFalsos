@@ -152,6 +152,30 @@ class IdentificationGroupsTest(unittest.TestCase):
             self.assertNotIn('serialNumber', report['report'])
             self.assertEqual(report['credits'], 1)
 
+    def test_outside_search_error_keeps_the_same_photos_retriable(self):
+        image = base64.b64encode(b'\xff\xd8\xffx\xff\xd9').decode()
+        request = {'image': image, 'language': 'es', 'outsideCatalogReview': True}
+        inspect = Mock(return_value={'status': 'unidentified', 'candidates': [], 'observation': ''})
+        review = {
+            'metadata': {'country': 'Argentina', 'currency': 'ars', 'denomination': '500', 'series': 'Example'},
+            'observation': 'Official match',
+            'sources': [{'url': 'https://www.bcra.gob.ar/example', 'title': 'Issuer'}],
+            'securityFeatures': ['Watermark visible against the light'],
+        }
+        lookup = Mock(side_effect=[server.outside_catalog.SearchUnavailable(), review])
+        with TemporaryDirectory() as directory, patch.object(server, 'DB', Path(directory) / 'db.sqlite3'):
+            server.initialize()
+            server.provision('test-user')
+            first = server.identify('test-user', request, self.notes, inspect, lookup)
+            self.assertTrue(first['outsideSearchUnavailable'])
+            self.assertNotIn('outsideSearched', first)
+            first_pass_calls = inspect.call_count
+            final = server.identify('test-user', request, self.notes, inspect, lookup)
+            self.assertEqual(inspect.call_count, first_pass_calls)
+            self.assertEqual(final['status'], 'outside_catalog')
+            self.assertTrue(final['outsideCatalog']['noteId'])
+            self.assertEqual(len(server.catalog_suggestions()), 1)
+
     def test_legacy_ambiguity_can_be_resolved_and_analyzed_from_same_front(self):
         outcome = {'status': 'ambiguous', 'candidates': [], 'observation': '', 'serialNumber': None}
         inspect = Mock(return_value=outcome)
@@ -256,7 +280,7 @@ class ThreePhotoReviewTest(unittest.TestCase):
         identity = server.identify('test-user', self.request, self.notes, self.inspect, inspect_serial=serial)
         self.assertEqual(identity['captureRoles'], ['front', 'back', 'backlight'])
         self.assertEqual(identity['serialNumber'], 'AD 12345678')
-        serial.assert_called_once_with(self.note, [('back', self.images[1]), ('backlight', self.images[2])])
+        serial.assert_called_once_with(self.note, list(zip(['front', 'back', 'backlight'], self.images)))
         self.assertEqual(server.identify('test-user', self.request, self.notes, self.inspect, inspect_serial=serial),
                          identity)
         serial.assert_called_once()
@@ -269,12 +293,27 @@ class ThreePhotoReviewTest(unittest.TestCase):
         self.assertTrue(report['report']['detailAvailable'])
         self.assertEqual(report['credits'], 1)
 
-    def test_readable_front_serial_skips_fallback(self):
+    def test_readable_serial_from_identification_skips_fallback(self):
         self.inspect.return_value = {**self.match, 'serialNumber': 'AD12345678'}
         serial = Mock()
         result = server.identify('test-user', self.request, self.notes, self.inspect, inspect_serial=serial)
         self.assertEqual(result['serialNumber'], 'AD12345678')
         serial.assert_not_called()
+
+    def test_missing_serial_is_read_in_the_three_photo_report(self):
+        serial = Mock()
+        identity = server.identify('test-user', {**self.request, 'serialInReport': True},
+                                   self.notes, self.inspect, inspect_serial=serial)
+        self.assertTrue(identity['serialDeferred'])
+        serial.assert_not_called()
+        self.model_report.side_effect = None
+        self.model_report.return_value = {'summary': 'Visual observations', 'features': [],
+                                          'serialNumber': 'AD12345678'}
+        result = self.initial_report(self.note_id, serialInReport=True)
+        self.assertEqual(result['report']['serialNumber'], 'AD12345678')
+        self.model_report.assert_called_once_with(
+            self.note, 'es', self.images[:3], ['front', 'back', 'backlight'], read_serial=True,
+        )
 
     def test_three_photos_must_be_distinct_and_include_the_back(self):
         with self.assertRaises(server.ApiError) as duplicate:
@@ -324,6 +363,8 @@ class ThreePhotoReviewTest(unittest.TestCase):
         lookup = Mock(return_value=review)
         serial = Mock(return_value='AD12345678')
         identity = server.identify('test-user', self.request, self.notes, self.inspect, lookup, serial)
+        self.assertEqual(lookup.call_args.kwargs['back_image'], self.images[1])
+        self.assertEqual(lookup.call_args.kwargs['backlight_image'], self.images[2])
         outside = identity['outsideCatalog']
         self.assertEqual(outside['captureRoles'], ['front', 'back', 'backlight'])
         report = self.initial_report(outside['noteId'])

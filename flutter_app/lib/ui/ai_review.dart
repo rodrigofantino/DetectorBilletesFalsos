@@ -12,6 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/catalog.dart';
 import '../core/app_model.dart';
 import '../services/ai_account.dart';
+import '../services/guest_session.dart';
+import '../services/platform_services.dart';
+import '../services/play_ai_subscription.dart';
 import 'account_sign_in_buttons.dart';
 import 'ai_capture.dart';
 import 'app.dart';
@@ -45,11 +48,14 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   bool busy = false;
   bool connecting = true;
   bool sessionReady = false;
+  bool subscriptionPaymentPending = false;
   String? error;
   _AnalysisStage? analysisStage;
 
-  bool get spanish => AppScope.of(context).model.locale == 'es';
-  String label(String es, String en) => spanish ? es : en;
+  bool get isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get canUsePlaySubscription =>
+      isAndroid && account?['playSubscriptionAvailable'] == true;
 
   @override
   void initState() {
@@ -57,7 +63,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(connectAutomatically());
     });
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (isAndroid) {
       purchases = InAppPurchase.instance.purchaseStream.listen((items) {
         for (final item in items) {
           unawaited(redeem(item));
@@ -77,6 +83,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     String path, {
     Map<String, dynamic>? body,
     String? key,
+    String? expectedUserId,
     bool delete = false,
   }) async {
     final base = Uri.parse(endpoint);
@@ -90,9 +97,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final uri = base.replace(
       path: base.path.replaceFirst(RegExp(r'/$'), '') + path,
     );
-    final auth = await AiAccount.auth;
-    final token = await auth.currentUser?.getIdToken();
-    if (token == null) throw const FormatException('sign_in_required');
+    final token = await _bearer(expectedUserId);
     final headers = {
       'Authorization': 'Bearer $token',
       if (body != null) 'Content-Type': 'application/json',
@@ -114,6 +119,27 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     return data;
   }
 
+  Future<String> _bearer(String? expectedUserId) async {
+    if (GuestSession.enabled) {
+      final session = await GuestSession.connect();
+      if (expectedUserId != null && session.userId != expectedUserId) {
+        throw const FormatException('device_access_required');
+      }
+      return session.bearer;
+    }
+    final user = (await AiAccount.auth).currentUser;
+    if (expectedUserId != null && user?.uid != expectedUserId) {
+      throw const FormatException('sign_in_required');
+    }
+    final token = await user?.getIdToken();
+    if (token == null) throw const FormatException('sign_in_required');
+    return token;
+  }
+
+  Future<String?> _userId() async => GuestSession.enabled
+      ? GuestSession.userId
+      : (await AiAccount.auth).currentUser?.uid;
+
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
     setState(() {
@@ -130,12 +156,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
             ? ' (${failure.message})'
             : '';
         setState(
-          () => error =
-              label(
-                'No se pudo completar. Volvé a intentar.',
-                'Could not complete. Try again.',
-              ) +
-              detail,
+          () => error = AppScope.of(context).model.t('ai_copy_064') + detail,
         );
       }
     } finally {
@@ -149,28 +170,39 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   }
 
   Future<void> refresh() async {
-    final result = await api('/account');
-    if (mounted) {
-      setState(() => account = result);
-      widget.onboardingDone?.call();
+    final userId = GuestSession.enabled
+        ? (await GuestSession.connect()).userId
+        : await _userId();
+    final result = await api('/account', expectedUserId: userId);
+    final currentUserId = await _userId();
+    if (!mounted || currentUserId == null || currentUserId != userId) return;
+    _applyAccount(result, currentUserId);
+    final onboarded = GuestSession.enabled ? null : widget.onboardingDone;
+    if (onboarded != null) {
+      onboarded();
+    } else if (!GuestSession.enabled &&
+        canUsePlaySubscription &&
+        result['subscriptionActive'] != true) {
+      unawaited(_restorePlaySubscriptionSilently());
     }
+  }
+
+  void _applyAccount(Map<String, dynamic> result, String userId) {
+    setState(() => account = result);
+    AppScope.of(context).services.updateSubscriptionAds(result, userId: userId);
   }
 
   Future<void> connectAutomatically() async {
     try {
-      final signedIn = await AiAccount.hasSession();
+      if (endpoint.isEmpty) return;
+      final signedIn = GuestSession.enabled || await AiAccount.hasSession();
       if (mounted && signedIn) {
         setState(() => sessionReady = true);
         await run(refresh);
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => error = label(
-            'El acceso a IA no está disponible en esta compilación.',
-            'AI sign-in is unavailable in this build.',
-          ),
-        );
+        setState(() => error = AppScope.of(context).model.t('ai_copy_065'));
       }
     } finally {
       if (mounted) setState(() => connecting = false);
@@ -178,6 +210,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   }
 
   Map<String, dynamic>? pendingAnalysis;
+  Map<String, dynamic>? pendingIdentification;
 
   Future<void> signIn(bool apple) async {
     await run(() async {
@@ -203,8 +236,10 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       setState(() {
         account = null;
         sessionReady = false;
+        subscriptionPaymentPending = false;
         requestId = null;
         pendingAnalysis = null;
+        pendingIdentification = null;
       });
     }
   }
@@ -213,12 +248,11 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(label('Eliminar cuenta', 'Delete account')),
+        title: Text(AppScope.of(context).model.t('ai_copy_008')),
         content: Text(
-          label(
-            'Se eliminarán tus informes y el saldo restante.',
-            'Your reports and remaining credits will be deleted.',
-          ),
+          account?['subscriptionActive'] == true
+              ? AppScope.of(context).model.t('ai_copy_066')
+              : AppScope.of(context).model.t('ai_copy_067'),
         ),
         actions: [
           TextButton(
@@ -227,7 +261,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(label('Eliminar', 'Delete')),
+            child: Text(AppScope.of(context).model.t('ai_copy_009')),
           ),
         ],
       ),
@@ -252,7 +286,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     if (metadata is! Map) return null;
     final denomination = [
       metadata['denomination'],
-      metadata['currency'],
+      if (metadata['currency'] case final String code) code.toUpperCase(),
     ].whereType<String>().map((value) => value.toUpperCase()).join(' ');
     return [
       metadata['country'],
@@ -261,20 +295,70 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
   }
 
+  Iterable<({String url, String title})> outsideSources(Map? review) sync* {
+    for (final source
+        in (review?['sources'] as List? ?? const []).whereType<Map>()) {
+      if (source['url'] case final String url) {
+        yield (url: url, title: source['title']?.toString() ?? '');
+      }
+    }
+  }
+
+  Iterable<Widget> sourceLinks(
+    Iterable<({String url, String title})> sources,
+  ) sync* {
+    for (final source in sources) {
+      if (Uri.tryParse(source.url) case final Uri uri
+          when uri.scheme == 'https' && uri.host.isNotEmpty) {
+        yield TextButton(
+          onPressed: () => launchUrl(uri, mode: LaunchMode.externalApplication),
+          child: Text(
+            source.title.isEmpty
+                ? AppScope.of(context).model.t('ai_copy_010')
+                : source.title,
+          ),
+        );
+      }
+    }
+  }
+
+  void showOutsideCatalogReference(Map review) {
+    final identity = outsideNoteLabel(review);
+    openScreen<void>(
+      context,
+      Scaffold(
+        appBar: AppBar(
+          title: Text(AppScope.of(context).model.t('ai_copy_011')),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (identity != null)
+              Text(identity, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Text(AppScope.of(context).model.t('ai_copy_068')),
+            const SizedBox(height: 12),
+            Text(AppScope.of(context).model.t('ai_copy_069')),
+            ...sourceLinks(outsideSources(review)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> startAnalysis() => run(() async {
+    if (pendingIdentification case final retry?) {
+      await _identifyCaptured(retry);
+      return;
+    }
     final model = AppScope.of(context).model;
     const consentKey = 'ai_photo_consent_openai';
     if (model.prefs.getBool(consentKey) != true) {
       final consent = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: Text(label('Análisis de fotos', 'Photo analysis')),
-          content: Text(
-            label(
-              'Para generar el informe, la app enviará las fotos del billete a OpenAI. Incluí solo el billete en el encuadre.',
-              'To generate the report, the app will send photos of the banknote to OpenAI. Keep only the banknote in the frame.',
-            ),
-          ),
+          title: Text(AppScope.of(context).model.t('ai_copy_012')),
+          content: Text(AppScope.of(context).model.t('ai_copy_070')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
@@ -282,7 +366,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(label('Aceptar y continuar', 'Agree and continue')),
+              child: Text(AppScope.of(context).model.t('ai_copy_013')),
             ),
           ],
         ),
@@ -302,28 +386,26 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final countryHint =
         WidgetsBinding.instance.platformDispatcher.locale.countryCode;
     final recentNoteIds = recentIdentificationNotes(model);
+    await _identifyCaptured({
+      'image': images[0],
+      'backImage': images[1],
+      'backlightImage': images[2],
+      'language': model.locale,
+      if (countryHint != null && RegExp(r'^[A-Z]{2}$').hasMatch(countryHint))
+        'countryHint': countryHint,
+      if (recentNoteIds.isNotEmpty) 'recentNoteIds': recentNoteIds,
+      'outsideCatalogReview': true,
+      'serialInReport': true,
+    });
+  });
+
+  Future<void> _identifyCaptured(Map<String, dynamic> payload) async {
     setState(() => analysisStage = _AnalysisStage.identification);
-    final identity = await api(
-      '/identify',
-      body: {
-        'image': images[0],
-        'backImage': images[1],
-        'backlightImage': images[2],
-        'language': model.locale,
-        if (countryHint != null && RegExp(r'^[A-Z]{2}$').hasMatch(countryHint))
-          'countryHint': countryHint,
-        if (recentNoteIds.isNotEmpty) 'recentNoteIds': recentNoteIds,
-        'outsideCatalogReview': true,
-      },
-    );
+    final identity = await api('/identify', body: payload);
     if (!mounted) return;
+    pendingIdentification = null;
     if (identity['status'] == 'not_banknote') {
-      setState(
-        () => error = label(
-          'Una de las fotos no parece mostrar un billete. Repetí las tomas con el billete entero dentro del encuadre.',
-          'One of the photos doesn’t appear to show a banknote. Retake the photos with the entire banknote in the frame.',
-        ),
-      );
+      setState(() => error = AppScope.of(context).model.t('ai_copy_071'));
       return;
     }
     final outside = identity['outsideCatalog'] as Map?;
@@ -331,14 +413,23 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final String noteId;
     if (outside?['noteId'] case final String id) {
       noteId = id;
+    } else if (identity['status'] == 'outside_catalog' && outside != null) {
+      showOutsideCatalogReference(outside);
+      return;
     } else if (identity['status'] == 'matched' && candidates.length == 1) {
       noteId = candidates.single['noteId'] as String;
     } else {
+      if (identity['outsideSearchUnavailable'] == true) {
+        setState(() {
+          pendingIdentification = payload;
+          error = AppScope.of(context).model.t('ai_copy_072');
+        });
+        return;
+      }
       setState(
-        () => error = label(
-          'No se pudo identificar la serie. Repetí las tomas con el billete entero y buena luz.',
-          'The series could not be identified. Retake the photos with the entire banknote in good light.',
-        ),
+        () => error = identity['outsideSearched'] == true
+            ? AppScope.of(context).model.t('ai_copy_073')
+            : AppScope.of(context).model.t('ai_copy_074'),
       );
       return;
     }
@@ -350,19 +441,28 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     ).join();
     pendingAnalysis = {
       'noteId': noteId,
-      'language': model.locale,
+      'language': payload['language'],
       'reportStage': 'initial',
+      'serialInReport': true,
       'imageRoles': initialRoles,
-      'images': images,
+      'images': [
+        payload['image'],
+        payload['backImage'],
+        payload['backlightImage'],
+      ],
     };
     await submitAnalysis();
-  });
+  }
 
   Future<void> submitAnalysis() async {
     final payload = pendingAnalysis;
     if (payload == null) return;
+    final services = AppScope.of(context).services;
     setState(() => analysisStage = _AnalysisStage.report);
     final result = await api('/analyze', key: requestId, body: payload);
+    if (payload['reportStage'] == 'initial' && result['id'] is String) {
+      unawaited(services.recordAiReportCompleted(result['id'] as String));
+    }
     if (!mounted) return;
     setState(() {
       pendingAnalysis = null;
@@ -392,12 +492,14 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     openScreen(
       context,
       Scaffold(
-        appBar: AppBar(title: Text(label('Historial', 'History'))),
+        appBar: AppBar(
+          title: Text(AppScope.of(context).model.t('ai_copy_014')),
+        ),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             if (history.isEmpty)
-              Text(label('Todavía no hay análisis.', 'No analyses yet.')),
+              Text(AppScope.of(context).model.t('ai_copy_015')),
             for (final entry in history)
               ListTile(
                 leading: const Icon(Icons.description_outlined),
@@ -419,49 +521,239 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     );
   }
 
-  Future<void> redeem(PurchaseDetails purchase) async {
-    if (account?['creditProductId'] != purchase.productID) return;
+  Future<void> buyPlaySubscription() => run(() async {
+    final accountId = account?['playAccountId'];
+    if (!canUsePlaySubscription || accountId is! String) {
+      throw const FormatException('store_unavailable');
+    }
+    final store = InAppPurchase.instance;
+    if (!await store.isAvailable()) {
+      throw const FormatException('store_unavailable');
+    }
+    final response = await store.queryProductDetails({
+      playAiSubscriptionProduct,
+    });
+    final plans = playAiSubscriptionPlans(response.productDetails);
+    if (plans.isEmpty) throw const FormatException('product_unavailable');
+    if (!mounted) return;
+    unawaited(AppScope.of(context).services.trackAiPurchaseScreenView());
+    final savings = playAiYearlySavings(plans);
+    final selected = await showDialog<GooglePlayProductDetails>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: Text(AppScope.of(context).model.t('ai_copy_016')),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Chip(
+                  avatar: const Icon(FeatureIcons.aiAnalysis, size: 18),
+                  label: Text(AppScope.of(context).model.t('ai_copy_017')),
+                ),
+                Chip(
+                  avatar: const Icon(Icons.visibility_off_outlined, size: 18),
+                  label: Text(AppScope.of(context).model.t('ai_copy_018')),
+                ),
+              ],
+            ),
+            Text(
+              AppScope.of(context).model.t('ai_copy_075'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            for (final plan in PlayAiSubscriptionPlan.values)
+              if (plans[plan] case final GooglePlayProductDetails product)
+                _PlayPlanCard(
+                  title: plan == PlayAiSubscriptionPlan.month
+                      ? AppScope.of(context).model.t('ai_copy_019')
+                      : AppScope.of(context).model.t('ai_copy_020'),
+                  price: product.price,
+                  period: plan == PlayAiSubscriptionPlan.month
+                      ? AppScope.of(context).model.t('ai_copy_021')
+                      : AppScope.of(context).model.t('ai_copy_022'),
+                  badge: plan == PlayAiSubscriptionPlan.year && savings != null
+                      ? AppScope.of(context).model.t('ai_copy_023')
+                      : null,
+                  onPressed: () => Navigator.pop(dialog, product),
+                ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+          ),
+        ],
+      ),
+    );
+    if (selected == null ||
+        !mounted ||
+        account?['playAccountId'] != accountId ||
+        account?['subscriptionActive'] == true ||
+        subscriptionPaymentPending) {
+      return;
+    }
+    final services = AppScope.of(context).services;
+    await services.prepareAiSubscriptionCheckout();
+    if (!await store.buyNonConsumable(
+      purchaseParam: GooglePlayPurchaseParam(
+        productDetails: selected,
+        offerToken: selected.offerToken,
+        applicationUserName: accountId,
+      ),
+    )) {
+      await services.cancelAiSubscriptionCheckout();
+      throw const FormatException('purchase_not_started');
+    }
+    unawaited(services.trackAiSubscriptionCheckoutStarted());
+  });
+
+  Future<void> managePlaySubscription() => run(() async {
+    final uri = Uri.https('play.google.com', '/store/account/subscriptions', {
+      'sku': playAiSubscriptionProduct,
+      'package': PlatformServices.packageId,
+    });
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw const FormatException('store_unavailable');
+    }
+  });
+
+  Future<void> redeem(
+    PurchaseDetails purchase, {
+    bool restoring = false,
+  }) async {
+    final subscription = purchase.productID == playAiSubscriptionProduct;
+    final accountId = account?['playAccountId'];
+    if (accountId is! String ||
+        (subscription
+            ? !canUsePlaySubscription
+            : GuestSession.enabled ||
+                  account?['creditProductId'] != purchase.productID)) {
+      return;
+    }
+    if (subscription && purchase is GooglePlayPurchaseDetails) {
+      final owner = purchase.billingClientPurchase.obfuscatedAccountId;
+      if ((!GuestSession.enabled || !restoring) &&
+          owner != null &&
+          owner != accountId)
+        return;
+    }
+    if (subscription && purchase.status == PurchaseStatus.pending) {
+      if (mounted) setState(() => subscriptionPaymentPending = true);
+      return;
+    }
+    if (subscription && purchase.status == PurchaseStatus.error) {
+      if (mounted) {
+        setState(() => error = AppScope.of(context).model.t('ai_copy_076'));
+      }
+      return;
+    }
     if (purchase.status != PurchaseStatus.purchased &&
         purchase.status != PurchaseStatus.restored) {
       return;
     }
     final token = purchase.verificationData.serverVerificationData;
-    if (!redeeming.add(token)) return;
+    if (token.isEmpty || !redeeming.add(token)) return;
     try {
+      final userId = await _userId();
+      if (userId == null || account?['playAccountId'] != accountId) return;
       final result = await api(
-        '/credits/redeem',
+        subscription ? '/subscriptions/play/redeem' : '/credits/redeem',
         body: {'purchaseToken': token},
+        expectedUserId: userId,
       );
-      if (mounted) {
-        setState(() {
-          account = result;
-          error = null;
-        });
+      final currentUserId = await _userId();
+      if (!mounted || currentUserId != userId) return;
+      if (subscription &&
+          !restoring &&
+          purchase.status == PurchaseStatus.purchased &&
+          result['subscriptionActive'] == true &&
+          result['subscriptionValidUntil'] is String &&
+          DateTime.tryParse(result['subscriptionValidUntil'] as String)
+                  ?.isAfter(DateTime.now()) ==
+              true) {
+        unawaited(AppScope.of(context).services.trackAiSubscriptionVerified());
       }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => error = label(
-            'No se pudo verificar la compra anterior. Probá recuperar tus créditos.',
-            'Could not verify the past purchase. Try recovering your credits.',
-          ),
-        );
+      _applyAccount(result, userId);
+      setState(() {
+        if (subscription) subscriptionPaymentPending = false;
+        error = null;
+      });
+      // The backend acknowledges verified subscriptions and consumes legacy credits.
+    } catch (failure) {
+      if (!mounted || account?['playAccountId'] != accountId) return;
+      if (subscription &&
+          failure is FormatException &&
+          failure.message == 'purchase_pending') {
+        setState(() => subscriptionPaymentPending = true);
+      } else {
+        setState(() {
+          if (subscription) subscriptionPaymentPending = false;
+          error = subscription
+              ? AppScope.of(context).model.t('ai_copy_077')
+              : AppScope.of(context).model.t('ai_copy_078');
+        });
       }
     } finally {
       redeeming.remove(token);
     }
   }
 
-  Future<void> recoverCredits() => run(() async {
+  Future<List<GooglePlayPurchaseDetails>> _playPurchases() async {
     final android = InAppPurchase.instance
         .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
     final result = await android.queryPastPurchases(
       applicationUserName: account!['playAccountId'] as String,
     );
     if (result.error != null) throw const FormatException('store_unavailable');
-    for (final item in result.pastPurchases) {
+    return result.pastPurchases;
+  }
+
+  Future<void> recoverCredits() => run(() async {
+    final creditProduct = account?['creditProductId'];
+    for (final item in await _playPurchases()) {
+      if (item.productID != creditProduct) continue;
       await redeem(item);
     }
+  });
+
+  Future<bool> _restorePlaySubscription() async {
+    final accountId = account?['playAccountId'];
+    if (!canUsePlaySubscription || accountId is! String) return false;
+    final matches = GuestSession.enabled
+        ? (await _playPurchases())
+              .where(
+                (purchase) => purchase.productID == playAiSubscriptionProduct,
+              )
+              .toList()
+        : await playAiOwnedSubscriptions(accountId);
+    if (!mounted || account?['playAccountId'] != accountId) return false;
+    for (final purchase in matches) {
+      await redeem(purchase, restoring: true);
+    }
+    if (mounted && matches.isEmpty) {
+      setState(() => subscriptionPaymentPending = false);
+    }
+    return matches.isNotEmpty;
+  }
+
+  Future<void> _restorePlaySubscriptionSilently() async {
+    try {
+      await _restorePlaySubscription();
+    } catch (_) {
+      // Store availability can be retried from the subscription controls.
+    }
+  }
+
+  Future<void> recoverPlaySubscription() => run(() async {
+    if (await _restorePlaySubscription() || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppScope.of(context).model.t('ai_copy_079'))),
+    );
   });
 
   List<String> recentIdentificationNotes(AppModel model) {
@@ -509,10 +801,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                   AiCaptureScreen(
                     roles: const ['detail'],
                     roleInstructions: {
-                      'detail': label(
-                        'Acercá la cámara al texto diminuto y dejá que enfoque.',
-                        'Move closer to the tiny print and let the camera focus.',
-                      ),
+                      'detail': AppScope.of(context).model.t('ai_copy_080'),
                     },
                   ),
                 );
@@ -546,14 +835,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                   }.contains(failure.message);
               if (invalidPhoto) detailImage = null;
               refinementError = invalidPhoto
-                  ? label(
-                      'La foto adicional no se pudo usar. Sacá otra.',
-                      'The additional photo could not be used. Take another one.',
-                    )
-                  : label(
-                      'No se pudo actualizar el informe. Reintentá el envío.',
-                      'The report could not be updated. Retry the upload.',
-                    );
+                  ? AppScope.of(context).model.t('ai_copy_081')
+                  : AppScope.of(context).model.t('ai_copy_082');
             } finally {
               if (reportContext.mounted) update(() => refining = false);
             }
@@ -588,9 +871,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       if (note != null)
         (url: note.sourceUrl, title: note.source)
       else
-        for (final source
-            in (outside?['sources'] as List? ?? const []).whereType<Map>())
-          (url: '${source['url']}', title: '${source['title']}'),
+        ...outsideSources(outside),
     ];
     final features = (report['features'] as List).cast<Map>();
     final observed = features
@@ -607,28 +888,22 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final statuses = {for (final feature in observed) feature['status']};
     final (assessment, level) = switch (statuses) {
       _ when statuses.contains('inconsistent') => (
-        label('Diferencias visibles', 'Visible differences'),
+        AppScope.of(context).model.t('ai_copy_024'),
         1,
       ),
       _ when statuses.contains('partial') => (
-        label('Indicios parciales', 'Partial evidence'),
+        AppScope.of(context).model.t('ai_copy_025'),
         2,
       ),
       _ when statuses.contains('consistent') => (
-        label('Coincidencias visibles', 'Visible matches'),
+        AppScope.of(context).model.t('ai_copy_026'),
         3,
       ),
-      _ => (label('Sin calificación', 'Not rated'), 0),
+      _ => (AppScope.of(context).model.t('ai_copy_027'), 0),
     };
-    final title = label('Informe orientativo', 'Advisory report');
-    final meter = label(
-      'Autenticidad según lo observado',
-      'Authenticity based on observations',
-    );
-    final disclaimer = label(
-      'El análisis no certifica la autenticidad. Si tenés dudas, consultá al emisor o a una entidad financiera.',
-      'This analysis does not certify authenticity. If in doubt, consult the issuer or a financial institution.',
-    );
+    final title = AppScope.of(context).model.t('ai_copy_028');
+    final meter = AppScope.of(context).model.t('ai_copy_083');
+    final disclaimer = AppScope.of(context).model.t('ai_copy_084');
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(
@@ -640,8 +915,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
           if (report.containsKey('serialNumber')) ...[
             const SizedBox(height: 10),
             Text(
-              '${label('Número de serie leído', 'Serial number read')}: '
-              '${report['serialNumber'] ?? label('No legible', 'Not readable')}',
+              '${AppScope.of(context).model.t('ai_copy_029')}: '
+              '${report['serialNumber'] ?? AppScope.of(context).model.t('ai_copy_030')}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ],
@@ -649,16 +924,11 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
           _ObservationPanel(title: meter, label: assessment, level: level),
           const SizedBox(height: 24),
           Text(
-            label('Evaluación visual', 'Visual assessment'),
+            AppScope.of(context).model.t('ai_copy_031'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (observed.isEmpty)
-            Text(
-              label(
-                'Las fotos no aportaron evidencia suficiente para evaluar las medidas.',
-                'The photos did not provide enough evidence to assess the features.',
-              ),
-            )
+            Text(AppScope.of(context).model.t('ai_copy_085'))
           else ...[
             if (visualConfidence) Text('${report['summary']}'),
           ],
@@ -681,15 +951,15 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 ),
                 subtitle: Text(
                   '${switch (feature['status']) {
-                    'consistent' => label('Coincidencia visible', 'Visible match'),
-                    'partial' => label('Indicio visible', 'Visible clue'),
-                    'inconsistent' => label('Diferencia visible', 'Visible difference'),
-                    _ => label('Sin verificar', 'Not verified'),
+                    'consistent' => AppScope.of(context).model.t('ai_copy_032'),
+                    'partial' => AppScope.of(context).model.t('ai_copy_033'),
+                    'inconsistent' => AppScope.of(context).model.t('ai_copy_034'),
+                    _ => AppScope.of(context).model.t('ai_copy_035'),
                   }}\n${feature['observation']}${switch (feature['photo']) {
-                    'front' => '\n${label('Toma: frente', 'Photo: front')}',
-                    'back' => '\n${label('Toma: dorso', 'Photo: back')}',
-                    'detail' => '\n${label('Toma: detalle', 'Photo: detail')}',
-                    'backlight' => '\n${label('Toma: contraluz', 'Photo: backlight')}',
+                    'front' => '\n${AppScope.of(context).model.t('ai_copy_036')}',
+                    'back' => '\n${AppScope.of(context).model.t('ai_copy_037')}',
+                    'detail' => '\n${AppScope.of(context).model.t('ai_copy_038')}',
+                    'backlight' => '\n${AppScope.of(context).model.t('ai_copy_039')}',
                     _ => '',
                   }}',
                 ),
@@ -702,18 +972,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               child: ExpansionTile(
                 shape: const Border(),
                 collapsedShape: const Border(),
-                title: Text(
-                  label(
-                    'Medidas pendientes de revisar',
-                    'Checks still to review',
-                  ),
-                ),
-                subtitle: Text(
-                  label(
-                    'Fuera de la evaluación visual',
-                    'Outside the visual assessment',
-                  ),
-                ),
+                title: Text(AppScope.of(context).model.t('ai_copy_086')),
+                subtitle: Text(AppScope.of(context).model.t('ai_copy_087')),
                 children: [
                   for (final feature in pending)
                     ListTile(
@@ -733,26 +993,12 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 onPressed: refining ? null : onRefine,
                 child: Text(
                   hasDetailPhoto
-                      ? label('Reintentar envío', 'Retry upload')
-                      : label(
-                          'Acercamiento de microimpresión',
-                          'Microprint close-up',
-                        ),
+                      ? AppScope.of(context).model.t('ai_copy_040')
+                      : AppScope.of(context).model.t('ai_copy_088'),
                 ),
               ),
           ],
-          for (final source in sources)
-            if (Uri.tryParse(source.url) case final Uri uri
-                when uri.scheme == 'https' && uri.host.isNotEmpty)
-              TextButton(
-                onPressed: () =>
-                    launchUrl(uri, mode: LaunchMode.externalApplication),
-                child: Text(
-                  source.title.isEmpty
-                      ? label('Fuente oficial', 'Official source')
-                      : source.title,
-                ),
-              ),
+          ...sourceLinks(sources),
         ],
       ),
     );
@@ -763,46 +1009,41 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final credits = account?['credits'] as int? ?? 0;
     final premium = account?['premium'] == true;
     final canRecoverCredits =
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
+        !GuestSession.enabled &&
+        isAndroid &&
         account?['creditProductId'] != null;
-    final welcome = widget.onboardingDone != null;
+    final welcome = !GuestSession.enabled && widget.onboardingDone != null;
+    final accountOnly = !GuestSession.enabled && widget.accountOnly;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          welcome || widget.accountOnly
-              ? label('Cuenta', 'Account')
-              : label('Analizar con IA', 'Analyze with AI'),
+          welcome || accountOnly
+              ? AppScope.of(context).model.t('ai_copy_041')
+              : AppScope.of(context).model.t('ai_copy_042'),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           if (endpoint.isEmpty)
-            Text(
-              label(
-                'El servidor de análisis no está configurado en esta compilación.',
-                'The analysis server is not configured in this build.',
-              ),
-            )
+            Text(AppScope.of(context).model.t('ai_copy_089'))
           else if (connecting)
             const LinearProgressIndicator()
-          else if (account == null && sessionReady)
+          else if (account == null && (GuestSession.enabled || sessionReady))
             FilledButton(
               onPressed: busy ? null : () => run(refresh),
-              child: Text(label('Reintentar conexión', 'Retry connection')),
+              child: Text(AppScope.of(context).model.t('ai_copy_043')),
             )
           else if (account == null) ...[
             Text(
-              label(
-                'Iniciá sesión para usar el análisis con IA y conservar tu saldo e historial.',
-                'Sign in to use AI analysis and keep your credits and history.',
-              ),
+              AppScope.of(context).model.t('ai_copy_090'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 24),
             AccountSignInButtons(
-              spanish: spanish,
+              spanish: AppScope.of(context).model.locale.startsWith('es'),
+              appleLabel: AppScope.of(context).model.t('ai_copy_113'),
+              googleLabel: AppScope.of(context).model.t('ai_copy_112'),
               showApple: AiAccount.offersApple,
               onApple: busy ? null : () => signIn(true),
               onGoogle: busy ? null : () => signIn(false),
@@ -817,14 +1058,9 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 ),
               )
             else
-              Text(
-                label(
-                  'Créditos disponibles: $credits',
-                  'Available credits: $credits',
-                ),
-              ),
+              Text(AppScope.of(context).model.t('ai_copy_091')),
             const SizedBox(height: 12),
-            if (!widget.accountOnly && (premium || credits > 0)) ...[
+            if (!accountOnly && (premium || credits > 0)) ...[
               FilledButton.icon(
                 onPressed: busy
                     ? null
@@ -837,80 +1073,87 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                       },
                 icon: const Icon(Icons.document_scanner_outlined),
                 label: Text(
-                  pendingAnalysis == null
-                      ? label('Iniciar análisis', 'Start analysis')
-                      : label('Reintentar envío', 'Retry submission'),
+                  pendingAnalysis != null
+                      ? AppScope.of(context).model.t('ai_copy_044')
+                      : pendingIdentification != null
+                      ? AppScope.of(context).model.t('ai_copy_045')
+                      : AppScope.of(context).model.t('ai_copy_046'),
                 ),
               ),
               const SizedBox(height: 12),
               if (analysisStage case final stage?)
                 _AnalysisProgress(
                   message: switch (stage) {
-                    _AnalysisStage.identification => label(
-                      'Identificando el billete…',
-                      'Identifying banknote…',
-                    ),
-                    _AnalysisStage.report => label(
-                      'Revisando las medidas de seguridad…',
-                      'Checking security features…',
-                    ),
+                    _AnalysisStage.identification => AppScope.of(
+                      context,
+                    ).model.t('ai_copy_092'),
+                    _AnalysisStage.report => AppScope.of(
+                      context,
+                    ).model.t('ai_copy_093'),
                   },
                   detail: stage == _AnalysisStage.identification
-                      ? label(
-                          'Puede tardar unos minutos.',
-                          'This may take a few minutes.',
-                        )
+                      ? AppScope.of(context).model.t('ai_copy_094')
                       : null,
                 )
               else
-                Text(
-                  label(
-                    'Las imágenes se enviarán para su revisión. Incluí solo el billete en el encuadre.',
-                    'Images will be sent for review. Keep only the banknote in frame.',
-                  ),
-                ),
+                Text(AppScope.of(context).model.t('ai_copy_095')),
               const SizedBox(height: 12),
             ],
             OutlinedButton.icon(
               onPressed: busy ? null : openHistory,
               icon: const Icon(Icons.history),
-              label: Text(label('Historial', 'History')),
+              label: Text(AppScope.of(context).model.t('ai_copy_014')),
             ),
+            if (canUsePlaySubscription &&
+                (!accountOnly || account?['subscriptionActive'] == true)) ...[
+              const SizedBox(height: 12),
+              if (account?['subscriptionActive'] == true)
+                OutlinedButton(
+                  onPressed: busy ? null : managePlaySubscription,
+                  child: Text(AppScope.of(context).model.t('ai_copy_047')),
+                )
+              else
+                FilledButton.tonalIcon(
+                  onPressed: busy || subscriptionPaymentPending
+                      ? null
+                      : buyPlaySubscription,
+                  icon: const Icon(FeatureIcons.aiAnalysis),
+                  label: Text(
+                    subscriptionPaymentPending
+                        ? AppScope.of(context).model.t('ai_copy_048')
+                        : AppScope.of(context).model.t('ai_copy_049'),
+                  ),
+                ),
+              TextButton(
+                onPressed: busy ? null : recoverPlaySubscription,
+                child: Text(AppScope.of(context).model.t('ai_copy_050')),
+              ),
+            ],
             if (canRecoverCredits)
               TextButton(
                 onPressed: busy ? null : recoverCredits,
-                child: Text(
-                  label(
-                    'Recuperar créditos de una compra anterior',
-                    'Recover credits from a past purchase',
-                  ),
-                ),
+                child: Text(AppScope.of(context).model.t('ai_copy_096')),
               ),
-            if (widget.accountOnly) ...[
+            if (accountOnly) ...[
               OutlinedButton(
                 onPressed: busy ? null : () => run(signOut),
-                child: Text(label('Cerrar sesión', 'Sign out')),
+                child: Text(AppScope.of(context).model.t('ai_copy_051')),
               ),
               TextButton(
                 onPressed: busy ? null : deleteAccount,
-                child: Text(label('Eliminar cuenta', 'Delete account')),
+                child: Text(AppScope.of(context).model.t('ai_copy_008')),
               ),
             ],
           ],
           if (welcome)
             TextButton(
               onPressed: busy ? null : widget.onboardingDone,
-              child: Text(label('Saltar por ahora', 'Skip for now')),
+              child: Text(AppScope.of(context).model.t('ai_copy_052')),
             ),
-          if (!welcome && !widget.accountOnly && !premium)
+          if (!welcome && !accountOnly && !premium && !canUsePlaySubscription)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                label(
-                  'Todavía no está disponible la suscripción de análisis ilimitados con IA y sin anuncios.',
-                  'The subscription with unlimited AI analysis and no ads is not available yet.',
-                ),
-              ),
+              child: Text(AppScope.of(context).model.t('ai_copy_097')),
             ),
           if (busy && analysisStage == null) const LinearProgressIndicator(),
           if (error != null)
@@ -980,6 +1223,94 @@ class _AnalysisProgress extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayPlanCard extends StatelessWidget {
+  const _PlayPlanCard({
+    required this.title,
+    required this.price,
+    required this.period,
+    required this.onPressed,
+    this.badge,
+  });
+
+  final String title;
+  final String price;
+  final String period;
+  final String? badge;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final highlighted = badge != null;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: Color.alphaBlend(
+        accent.withValues(alpha: highlighted ? .14 : .04),
+        theme.colorScheme.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: highlighted ? accent : theme.colorScheme.outline,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  if (badge case final savings?)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        savings,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    price,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(period, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

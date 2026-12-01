@@ -33,7 +33,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         // Keep the public three-decimal release number while pubspec uses SemVer.
-        versionName = "2.115"
+        versionName = "2.116"
     }
 
     signingConfigs {
@@ -72,6 +72,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.1")
     implementation("androidx.camera:camera-view:1.5.1")
     implementation("androidx.concurrent:concurrent-futures:1.2.0")
+    implementation("com.google.android.play:integrity:1.6.0")
     implementation("com.google.guava:listenablefuture:1.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")

@@ -3,18 +3,31 @@ package com.appsimple.banknote_guide
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.provider.Settings
+import android.util.Base64
 import android.view.WindowManager
 import com.appsimple.billrecognition.BillScanActivity
+import com.google.android.gms.tasks.Task
+import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.StandardIntegrityManager.PrepareIntegrityTokenRequest
+import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenProvider
+import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenRequest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private var pendingScan: MethodChannel.Result? = null
     private var lightRequested = false
     private var originalBrightness: Float? = null
     private var originalKeepScreenOn = false
+    private val guestIntegrityManager by lazy {
+        IntegrityManagerFactory.createStandard(applicationContext)
+    }
+    private var guestIntegrityPreparation: Pair<Long, Task<StandardIntegrityTokenProvider>>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,6 +55,9 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "readLegacyState" -> result.success(readLegacyState())
+                    "guestDeviceProof" -> requestGuestDeviceProof(
+                        call.argument<Any>("cloudProjectNumber"), result,
+                    )
                     "readTesterAccessCode" -> {
                         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
                         val token = if (debug) runCatching {
@@ -53,6 +69,54 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun requestGuestDeviceProof(project: Any?, result: MethodChannel.Result) {
+        val projectNumber = when (project) {
+            is Int -> project.toLong()
+            is Long -> project
+            else -> 0L
+        }
+        if (projectNumber <= 0) {
+            result.error("guest_integrity_config", "Play Integrity project number is missing.", null)
+            return
+        }
+        val deviceId = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                ?.lowercase(Locale.ROOT)
+                ?.takeIf { it.matches(ANDROID_ID) }
+                ?.padStart(16, '0')
+        } catch (_: RuntimeException) {
+            null
+        }
+        if (deviceId == null) {
+            result.error("guest_device_id_unavailable", "The Android device identifier is unavailable.", null)
+            return
+        }
+
+        val requestHash = Base64.encodeToString(
+            MessageDigest.getInstance("SHA-256").digest("banknote-guest-v1:$deviceId".toByteArray(Charsets.UTF_8)),
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
+        )
+        try {
+            val prepared = guestIntegrityPreparation?.takeIf { it.first == projectNumber }?.second
+                ?: guestIntegrityManager.prepareIntegrityToken(
+                    PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(projectNumber).build(),
+                ).also { guestIntegrityPreparation = projectNumber to it }
+            prepared.continueWithTask { preparation ->
+                preparation.result.request(StandardIntegrityTokenRequest.builder().setRequestHash(requestHash).build())
+            }.addOnCompleteListener { response ->
+                val token = if (response.isSuccessful) response.result.token() else null
+                if (token.isNullOrEmpty()) {
+                    if (guestIntegrityPreparation?.second === prepared) guestIntegrityPreparation = null
+                    result.error("guest_integrity_unavailable", "Google Play could not verify this installation.", null)
+                } else {
+                    result.success(mapOf("platform" to "android", "deviceId" to deviceId, "integrityToken" to token))
+                }
+            }
+        } catch (_: RuntimeException) {
+            result.error("guest_integrity_unavailable", "Google Play could not verify this installation.", null)
+        }
     }
 
     private fun applyLight() {
@@ -122,5 +186,8 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
-    companion object { private const val SCAN_REQUEST = 4102 }
+    companion object {
+        private const val SCAN_REQUEST = 4102
+        private val ANDROID_ID = Regex("[0-9a-f]{1,16}")
+    }
 }

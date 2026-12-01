@@ -144,7 +144,65 @@ El informe distingue la presencia visible de una banda o un hilo de su
 comportamiento al inclinar el billete. La toma a contraluz aporta evidencia
 para la marca de agua y un hilo embebido cuando la iluminación lo permite.
 
-## Créditos con Google Play
+## Prueba sin cuenta de la app
+
+`POST /guest/session` emite una sesión anónima después de verificar el
+dispositivo. Activá el cliente de prueba con `--dart-define=AI_GUEST_MODE=true`.
+El servidor requiere `GUEST_SESSION_SECRET`, un secreto estable de al menos
+32 caracteres. Rotarlo cambia las credenciales y saldos de invitado. Usá un
+secreto distinto para cada entorno y guardalo en el gestor de secretos.
+
+- **Android.** Vinculá Play Integrity en Play Console a un proyecto de Google
+  Cloud, habilitá la API y autorizá la identidad del backend para decodificar
+  tokens. Pasá el número de proyecto al cliente con
+  `--dart-define=PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=...`. En el servidor,
+  configurá `PLAY_GUEST_ENABLED=true` y `PLAY_GUEST_CERT_SHA256` con la huella
+  del certificado de **firma de Play**. El servidor exige la app reconocida,
+  un dispositivo compatible y una instalación con licencia. Un dispositivo
+  verificado recupera su saldo al reinstalar con el mismo perfil y firma.
+- **iOS.** Creá una clave para DeviceCheck y montala como secreto en el
+  backend. Configurá `APPLE_GUEST_ENABLED=true`, `APPLE_DEVICECHECK_KEY_FILE`,
+  `APPLE_DEVICECHECK_KEY_ID`, `APPLE_DEVICECHECK_TEAM_ID` y
+  `APPLE_DEVICECHECK_TRIAL_BIT` con un bit reservado para esta app. Para el
+  entorno de desarrollo existe `APPLE_DEVICECHECK_DEVELOPMENT=true`. Un iPhone
+  ya marcado no vuelve a recibir los dos chequeos después de reinstalar. El
+  saldo sin usar se conserva durante la instalación que lo recibió.
+
+Probá con dispositivos físicos y bases de datos separadas antes de activar el
+modo en producción. Las compilaciones anteriores conservan su acceso con
+Google o Apple. Los saldos e informes anteriores quedan con esas cuentas y no
+se migran automáticamente a un dispositivo invitado.
+
+## Suscripciones con Google Play
+
+El producto `fkebilldetector_ai` usa los planes autorrenovables `month` y
+`year`. La app lee de Play los precios de los planes base. La cuenta vinculada
+tiene chequeos con IA ilimitados y sin anuncios mientras el período pagado
+esté vigente. Si se cancela la renovación, los beneficios siguen disponibles
+hasta el vencimiento. Un reembolso confirmado, total o parcial, termina ambos
+beneficios cuando el servidor lo verifica con Google Play.
+
+Autorizá la cuenta de servicio que ejecuta el backend para consultar
+suscripciones y pedidos y confirmar compras de esta app en la API de Android
+Publisher. Usá las credenciales de la identidad del servicio en Cloud Run.
+Habilitá `PLAY_SUBSCRIPTIONS_ENABLED=true` y `PLAY_ALLOW_TEST_PURCHASES=true`
+en un backend de pruebas con datos separados para probar ambos planes en el
+canal interno de Google Play. En producción habilitá solo
+`PLAY_SUBSCRIPTIONS_ENABLED=true`. `POST /subscriptions/play/redeem` recibe el
+token de compra con la sesión Firebase autenticada. El servidor verifica la
+cuenta, el plan, el pago y el período, y confirma la compra con Google Play.
+La cuenta y el flujo de IA vuelven a verificar los períodos al usarse. Esta
+implementación no requiere notificaciones de Play para renovar el acceso en
+la próxima consulta.
+
+En el modo invitado, la compra lleva un identificador opaco distinto del de
+las cuentas anteriores. **Recuperar compras** verifica el comprobante de Play
+y, si corresponde, reasigna el acceso a otro Android. Los comprobantes
+vinculados a las cuentas Firebase anteriores siguen en su flujo original.
+La compra histórica `remove_ads` se recupera por separado. La compra de
+suscripciones en App Store todavía requiere productos y verificación de Apple.
+
+## Recuperación de créditos anteriores con Google Play
 
 Instalá las dependencias de `play-requirements.txt`. Configurá `GOOGLE_APPLICATION_CREDENTIALS` con la ruta privada de una cuenta de servicio autorizada para Android Publisher en Play Console. Definí `PLAY_CREDIT_SKU` con el producto consumible de esta app y `PLAY_CREDITS_PER_PACK` con la cantidad vendida, que por defecto es cinco.
 

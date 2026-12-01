@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.115** (Android versionCode **2115**). El número supera
+La versión Flutter es **2.116** (Android versionCode **2116**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.115.0+2115`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.116.0+2116`.
 
 ## Abrir en VS Code
 
@@ -71,7 +71,6 @@ su ID de aplicación y sus propias unidades de banner e intersticial.
 | Compras | Restauración de las compras anteriores de `remove_ads` en Google Play |
 | Reseñas | Acción manual nativa con alternativa Play; feedback optativo en segunda revisión |
 | Analítica | Mismo proyecto Firebase, consentimiento explícito y lista limitada de eventos |
-| Sonido de menú | Archivo original `button.wav` |
 
 La aplicación registra observaciones; no certifica autenticidad. Las imágenes
 de Maldivas conservan la indicación SPECIMEN. El visor limita el tamaño físico
@@ -95,10 +94,12 @@ derecho guardado; un pago pendiente no lo otorga. No se consume el producto y
 las transacciones confirmadas se reconocen. En depuración sólo se usan
 anuncios de prueba; en release se conservan los IDs originales.
 
-La suscripción de Análisis con IA está pensada para ofrecer análisis ilimitados
-y quitar los anuncios. Para habilitarla hacen falta productos de suscripción
-en las tiendas y verificación de los derechos en el backend. La app conserva
-los análisis de bienvenida y los créditos ya acreditados.
+En Android, Análisis con IA ofrece los planes mensual y anual cuando el
+servidor habilita Google Play. El chequeo con IA y la ausencia de anuncios
+duran hasta el final del período pagado. Un reembolso confirmado retira los
+beneficios de la suscripción. Quienes compraron `remove_ads` por separado
+conservan la ausencia de anuncios. La app conserva los análisis de bienvenida
+y los créditos ya acreditados. La suscripción de App Store está pendiente.
 
 ## Firebase local
 
@@ -149,6 +150,85 @@ migración usando la configuración existente de esta máquina. El archivo
 original no se modificó. La recopilación sigue apagada hasta aceptar el
 consentimiento; no se envían fotografías, texto OCR, número de serie,
 billete elegido ni respuestas.
+
+## Analítica de análisis con IA y suscripciones
+
+La unidad de medición es una instalación de la app con consentimiento de
+Analytics. El contador arranca con esta versión y registra informes iniciales
+completados, sin sumar identificaciones sin informe ni refinamientos. El
+acumulado se guarda en el dispositivo y se envía a Firebase cuando hay
+consentimiento. Una reinstalación puede empezar un conteo nuevo.
+
+En GA4, registrá `ai_report_count_bucket` como dimensión personalizada
+de usuario. Sus valores son `0`, `1`, `2` y `3_plus`. Para obtener el
+total exacto por instalación en BigQuery, agrupá por `user_pseudo_id` y
+tomá el mayor `completed_count` de `ai_report_count_snapshot` y
+`ai_report_completed` hasta la fecha de corte. Cada evento contiene un
+acumulado, así que sumar sus valores duplicaría informes.
+
+```sql
+WITH installations AS (
+  SELECT user_pseudo_id, MAX(p.value.int_value) AS completed_count
+  FROM `PROJECT.analytics_PROPERTY.events_*`, UNNEST(event_params) AS p
+  WHERE event_name IN ('ai_report_count_snapshot', 'ai_report_completed')
+    AND REGEXP_CONTAINS(_TABLE_SUFFIX, r'^[0-9]{8}$')
+    AND user_pseudo_id IS NOT NULL
+    AND p.key = 'completed_count'
+  GROUP BY user_pseudo_id
+)
+SELECT IF(completed_count >= 3, '3_plus', CAST(completed_count AS STRING)) AS bucket,
+       COUNT(*) AS installations,
+       SUM(completed_count) AS total_reports
+FROM installations
+GROUP BY bucket
+ORDER BY bucket;
+```
+
+En **Explorar → Exploración de embudos**, creá un embudo cerrado con
+`ai_purchase_screen_view` seguido indirectamente por
+`ai_subscription_verified`. Usá una ventana de siete días y dejá siete
+días de seguimiento para las vistas más recientes antes de contar abandonos.
+La diferencia entre ambos pasos muestra las instalaciones que vieron los
+planes y no registraron una compra confirmada dentro de ese plazo.
+`ai_subscription_checkout_started` permite armar un segundo embudo para
+distinguir quién eligió avanzar al pago.
+
+Para reproducir el embudo en BigQuery con los datos diarios exportados:
+
+```sql
+WITH events AS (
+  SELECT user_pseudo_id, event_name, TIMESTAMP_MICROS(event_timestamp) AS at
+  FROM `PROJECT.analytics_PROPERTY.events_*`
+  WHERE REGEXP_CONTAINS(_TABLE_SUFFIX, r'^[0-9]{8}$')
+    AND user_pseudo_id IS NOT NULL
+    AND event_name IN ('ai_purchase_screen_view', 'ai_subscription_verified')
+),
+first_view AS (
+  SELECT user_pseudo_id, MIN(at) AS viewed_at
+  FROM events
+  WHERE event_name = 'ai_purchase_screen_view'
+  GROUP BY user_pseudo_id
+)
+SELECT COUNT(*) AS viewed,
+       COUNTIF(purchased) AS purchased,
+       COUNTIF(NOT purchased) AS did_not_purchase_in_7_days
+FROM (
+  SELECT EXISTS (
+    SELECT 1
+    FROM events AS e
+    WHERE e.user_pseudo_id = v.user_pseudo_id
+      AND e.event_name = 'ai_subscription_verified'
+      AND e.at BETWEEN v.viewed_at AND TIMESTAMP_ADD(v.viewed_at, INTERVAL 7 DAY)
+  ) AS purchased
+  FROM first_view AS v
+  WHERE TIMESTAMP_ADD(v.viewed_at, INTERVAL 7 DAY)
+        < TIMESTAMP(DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 3 DAY))
+);
+```
+
+La consulta deja tres días adicionales para que se consolide la exportación
+diaria. Para un período de adquisición concreto, filtrá por `viewed_at` en
+la consulta final.
 
 ## Compilar Android
 

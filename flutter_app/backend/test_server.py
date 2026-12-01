@@ -1,6 +1,6 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -37,6 +37,175 @@ class ServerTest(unittest.TestCase):
             'uid': uid, 'firebase': {'sign_in_provider': provider}, 'email': 'same@example.test',
             'auth_time': int(datetime.now(timezone.utc).timestamp()),
         }
+
+    def test_android_guest_reinstalls_and_keeps_the_remaining_trial(self):
+        with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8}):
+            def install(_):
+                return server.guest_session({'platform': 'android'}, android_proof=Mock(return_value='0123456789abcdef'))
+
+            with ThreadPoolExecutor(4) as pool:
+                sessions = list(pool.map(install, range(4)))
+            self.assertTrue(all(session == sessions[0] for session in sessions))
+            user = server.authenticate('Bearer ' + sessions[0]['bearer'])
+            self.assertEqual(server.account(user)['credits'], 2)
+            server.analyze(user, 'guest-first-report', self.request, self.notes, self.inspect)
+            self.assertEqual(server.account(install(0)['userId'])['credits'], 1)
+            with self.assertRaises(server.ApiError):
+                server.guest_session({'platform': 'android'}, android_proof=Mock(
+                    side_effect=server.guest_devices.GuestProofError('invalid_device_proof')))
+
+    def test_ios_guest_reinstall_does_not_mint_another_trial(self):
+        bits = {'bit0': False, 'bit1': True}
+
+        def check(_data, action, value=None):
+            if action == 'query_two_bits':
+                return dict(bits)
+            bits.update(value)
+
+        with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8, 'APPLE_DEVICECHECK_TRIAL_BIT': 'bit0'}):
+            first = server.guest_session({'platform': 'ios', 'installationId': 'a' * 43}, apple_check=check)
+            repeated = server.guest_session({'platform': 'ios', 'installationId': 'b' * 43}, apple_check=check)
+            self.assertEqual(bits, {'bit0': True, 'bit1': True})
+            self.assertEqual(server.account(first['userId'])['credits'], 2)
+            self.assertEqual(server.account(repeated['userId'])['credits'], 0)
+
+    def test_verified_play_guest_restore_moves_access_without_copying_trial(self):
+        with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8}):
+            def device(value):
+                return server.guest_session({'platform': 'android'}, android_proof=lambda _: value)['userId']
+
+            first, second = device('first'), device('second')
+        token = 'guest-play-token'
+        expiry = datetime.now(timezone.utc) + timedelta(days=30)
+        purchase = {
+            'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.play_account_id(first)},
+            'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
+            'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+                           'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
+                           'latestSuccessfulOrderId': 'GPA.test'}],
+        }
+        order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
+            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
+        ]}
+        server.record_play_subscription(first, token, request=Mock(side_effect=[purchase, order]))
+        self.assertTrue(server.account(first)['subscriptionActive'])
+        with self.assertRaises(server.ApiError):
+            server.record_play_subscription(second, token, request=Mock(side_effect=[purchase, order]))
+        server.record_play_subscription(second, token, request=Mock(side_effect=[purchase, order]), allow_transfer=True)
+        self.assertFalse(server.account(first)['subscriptionActive'])
+        self.assertTrue(server.account(second)['subscriptionActive'])
+        self.assertEqual(server.account(second)['credits'], 2)
+
+    def test_play_paid_plans_grant_access_only_until_expiry(self):
+        for plan in ('month', 'year'):
+            with self.subTest(plan=plan):
+                user = server.authenticate('Bearer signed.firebase.token', Mock(return_value=self.firebase_claims(plan)))
+                token = f'verified-token-{plan}'
+                expiry = datetime.now(timezone.utc) + timedelta(days=30 if plan == 'month' else 365)
+                purchase = {
+                    'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.digest(user)},
+                    'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
+                    'acknowledgementState': 'ACKNOWLEDGEMENT_STATE_PENDING',
+                    'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': plan},
+                                   'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
+                                   'latestSuccessfulOrderId': 'GPA.test'}],
+                }
+                order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
+                    {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
+                ]}
+                request = Mock(side_effect=[purchase, order, None])
+                server.record_play_subscription(user, token, request=request)
+                snapshot = server.account(user)
+                self.assertTrue(snapshot['subscriptionActive'])
+                self.assertTrue(snapshot['premium'])
+                self.assertEqual(snapshot['subscriptionPlan'], plan)
+                self.assertLessEqual(datetime.fromisoformat(snapshot['subscriptionValidUntil']), expiry)
+                self.assertEqual(snapshot['credits'], 2)
+                request.assert_called_with(f'purchases/subscriptions/fkebilldetector_ai/tokens/{token}:acknowledge',
+                                           acknowledge=True)
+                purchase.update(subscriptionState='SUBSCRIPTION_STATE_CANCELED',
+                                acknowledgementState='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED')
+                server.record_play_subscription(
+                    user, token, request=Mock(side_effect=[purchase, {**order, 'state': 'PENDING_REFUND'}]))
+                self.assertTrue(server.account(user)['subscriptionActive'])
+                for state in ('REFUNDED', 'PARTIALLY_REFUNDED'):
+                    server.record_play_subscription(
+                        user, token, request=Mock(side_effect=[purchase, {**order, 'state': state}]))
+                    snapshot = server.account(user)
+                    self.assertFalse(snapshot['premium'])
+                    self.assertFalse(snapshot['subscriptionActive'])
+                purchase['subscriptionState'] = 'SUBSCRIPTION_STATE_EXPIRED'
+                server.record_play_subscription(user, token, request=Mock(side_effect=[purchase]))
+                snapshot = server.account(user)
+                self.assertFalse(snapshot['premium'])
+                self.assertFalse(snapshot['subscriptionActive'])
+                self.assertIsNone(snapshot['subscriptionValidUntil'])
+
+    def test_play_purchase_must_match_account_and_positive_paid_order(self):
+        user = server.authenticate('Bearer signed.firebase.token', Mock(return_value=self.firebase_claims()))
+        token = 'verified-token-free'
+        expiry = datetime.now(timezone.utc) + timedelta(days=30)
+        purchase = {
+            'externalAccountIdentifiers': {'obfuscatedExternalAccountId': 'other-account'},
+            'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
+            'acknowledgementState': 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+            'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+                           'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
+                           'latestSuccessfulOrderId': 'GPA.test'}],
+        }
+        with self.assertRaises(server.ApiError) as denied:
+            server.record_play_subscription(user, token, request=Mock(return_value=purchase))
+        self.assertEqual(denied.exception.code, 'purchase_account_mismatch')
+        purchase['externalAccountIdentifiers']['obfuscatedExternalAccountId'] = server.digest(user)
+        with patch.dict('os.environ', {'PLAY_ALLOW_TEST_PURCHASES': 'false'}):
+            with self.assertRaises(server.ApiError) as denied:
+                server.record_play_subscription(user, token, request=Mock(return_value={**purchase, 'testPurchase': {}}))
+            self.assertEqual(denied.exception.code, 'invalid_purchase')
+        order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
+            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
+        ]}
+        server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, order]))
+        snapshot = server.account(user)
+        self.assertFalse(snapshot['subscriptionActive'])
+        order['lineItems'][0]['total']['units'] = '4'
+        server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, order]))
+        self.assertTrue(server.account(user)['subscriptionActive'])
+        order['lineItems'][0]['total']['units'] = '0'
+        server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, order]))
+        self.assertFalse(server.account(user)['subscriptionActive'])
+
+    def test_play_zero_value_renewal_keeps_only_previous_paid_period(self):
+        user = server.authenticate('Bearer signed.firebase.token', Mock(return_value=self.firebase_claims()))
+        token = 'verified-token-resubscribe'
+        expiry = datetime.now(timezone.utc) + timedelta(days=10)
+        item = {'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+                'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(), 'latestSuccessfulOrderId': 'GPA.paid'}
+        purchase = {
+            'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.digest(user)},
+            'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
+            'acknowledgementState': 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+            'lineItems': [item],
+        }
+        paid = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
+            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '5'}},
+        ]}
+        confirmation = {**paid, 'lineItems': [
+            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
+        ]}
+        server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, paid]))
+        item.update(latestSuccessfulOrderId='GPA.confirmation',
+                    expiryTime=(expiry + timedelta(days=30)).isoformat())
+        request = Mock(side_effect=[purchase, confirmation, paid])
+        server.record_play_subscription(user, token, request=request)
+        request.assert_called_with('orders/GPA.paid')
+        self.assertTrue(server.account(user)['subscriptionActive'])
+        row = server.atomic(lambda db: db.get('play_subscriptions', user, server.digest(token)))
+        self.assertEqual(server.parse_play_time(row['expiry']), expiry)
+        self.assertEqual(row['paid_order_id'], 'GPA.paid')
+
+        refunded = {**paid, 'state': 'REFUNDED'}
+        server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, confirmation, refunded]))
+        self.assertFalse(server.account(user)['subscriptionActive'])
 
     def test_verified_firebase_uid_gets_two_credits_once_across_devices(self):
         verify = Mock(return_value=self.firebase_claims())

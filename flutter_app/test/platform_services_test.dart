@@ -77,6 +77,101 @@ void main() {
   );
 
   test(
+    'Subscription ad removal expires and follows the Firebase account',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      SharedPreferences.setMockInitialValues({
+        'play_subscription_ads_removed_subscriber': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final sessions = StreamController<String?>();
+      final otherAccount = Completer<Map<String, dynamic>>();
+      Map<String, dynamic> activeUntil(DateTime expiry) => {
+        'subscriptionActive': true,
+        'subscriptionValidUntil': expiry.toUtc().toIso8601String(),
+      };
+      final service = PlatformServices(
+        prefs,
+        subscriptionUserIds: () => sessions.stream,
+        fetchAccount: (userId) async => userId == 'subscriber'
+            ? activeUntil(DateTime.now().add(const Duration(minutes: 5)))
+            : otherAccount.future,
+      );
+      addTearDown(sessions.close);
+      addTearDown(service.dispose);
+
+      final initialized = service.startSubscriptionAdsMonitoring();
+      sessions.add('subscriber');
+      await initialized;
+      expect(service.adsRemoved, isTrue);
+      expect(prefs.getBool('purchase_remove_ads'), isNot(true));
+
+      service.updateSubscriptionAds({
+        'playAdsRemoved': true,
+        'subscriptionActive': false,
+      }, userId: 'subscriber');
+      expect(service.adsRemoved, isFalse);
+      service.updateSubscriptionAds(
+        activeUntil(DateTime.now().add(const Duration(milliseconds: 200))),
+        userId: 'subscriber',
+      );
+      expect(service.adsRemoved, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(service.adsRemoved, isFalse);
+
+      sessions.add('other');
+      await Future<void>.delayed(Duration.zero);
+      expect(service.adsRemoved, isFalse);
+      service.updateSubscriptionAds(
+        activeUntil(DateTime.now().add(const Duration(minutes: 5))),
+        userId: 'subscriber',
+      );
+      expect(service.adsRemoved, isFalse);
+
+      sessions.add(null);
+      await Future<void>.delayed(Duration.zero);
+      otherAccount.complete(
+        activeUntil(DateTime.now().add(const Duration(minutes: 5))),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.adsRemoved, isFalse);
+
+      sessions.add('subscriber');
+      await Future<void>.delayed(Duration.zero);
+      expect(service.adsRemoved, isTrue);
+    },
+  );
+
+  test(
+    'An expired subscription does not remove a legacy ad purchase',
+    () async {
+      SharedPreferences.setMockInitialValues({'purchase_remove_ads': true});
+      final prefs = await SharedPreferences.getInstance();
+      final service = PlatformServices(
+        prefs,
+        subscriptionUserIds: () => Stream.value('subscriber'),
+        fetchAccount: (_) async => {'subscriptionActive': false},
+      );
+      addTearDown(service.dispose);
+
+      await service.startSubscriptionAdsMonitoring();
+      expect(service.adsRemoved, isTrue);
+      service.updateSubscriptionAds({
+        'subscriptionActive': true,
+        'subscriptionValidUntil': DateTime.now()
+            .add(const Duration(minutes: 5))
+            .toUtc()
+            .toIso8601String(),
+      }, userId: 'subscriber');
+      service.updateSubscriptionAds({
+        'subscriptionActive': false,
+      }, userId: 'subscriber');
+      expect(service.adsRemoved, isTrue);
+      expect(prefs.getBool('purchase_remove_ads'), isTrue);
+    },
+  );
+
+  test(
     'iOS restore syncs the store once and preserves legacy entitlement',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

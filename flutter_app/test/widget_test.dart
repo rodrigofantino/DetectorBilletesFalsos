@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:banknote_guide/core/app_model.dart';
 import 'package:banknote_guide/core/catalog.dart';
+import 'package:banknote_guide/services/guest_session.dart';
 import 'package:banknote_guide/services/platform_services.dart';
 import 'package:banknote_guide/ui/app.dart';
 import 'package:banknote_guide/ui/screens.dart';
@@ -39,6 +40,31 @@ void main() {
     services: services,
     restoreAccountSession: () async => true,
   );
+
+  testWidgets('Guest onboarding continues without asking for an account', (
+    tester,
+  ) async {
+    final app = BanknoteApp(
+      model: model,
+      services: services,
+      restoreAccountSession: () =>
+          throw StateError('Guest mode called Firebase'),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Iniciar sesión'), findsNothing);
+    await tester.tap(find.text('Empezar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+  }, skip: !GuestSession.enabled);
 
   testWidgets('Restored session opens home without showing onboarding', (
     tester,
@@ -327,16 +353,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Recuperar compras'), findsOneWidget);
     expect(find.text('Google Play · ↻'), findsNothing);
-    await tester.tap(
-      find.text(
-        'Suscribite para tener análisis ilimitados con IA y quitar anuncios',
-      ),
-    );
+    expect(find.text('Planes mensuales y anuales'), findsOneWidget);
+    await tester.tap(find.text('Chequeo con IA y sin anuncios'));
     await tester.pumpAndSettle();
     expect(find.text('Analizar con IA'), findsOneWidget);
     expect(
       find.text(
-        'Todavía no está disponible la suscripción de análisis ilimitados con IA y sin anuncios.',
+        'Los planes de chequeo con IA y sin anuncios todavía no están disponibles en esta versión.',
       ),
       findsOneWidget,
     );

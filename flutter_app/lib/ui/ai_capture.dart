@@ -38,8 +38,6 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
   bool captureFailed = false;
   int generation = 0;
 
-  bool get spanish => AppScope.of(context).model.locale.startsWith('es');
-  String say(String es, String en) => spanish ? es : en;
   int get shotCount => widget.roles.length;
   String get role => widget.roles[photos.length.clamp(0, shotCount - 1)];
   bool get detail => role == 'detail';
@@ -161,33 +159,21 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
     final current = camera;
     final colors = Theme.of(context).colorScheme;
     final stage = switch (role) {
-      'front' => say('Frente', 'Front'),
-      'back' => say('Dorso', 'Back'),
-      'detail' => say('Detalle de seguridad', 'Security detail'),
-      _ => say('A contraluz', 'Backlight'),
+      'front' => AppScope.of(context).model.t('ai_copy_001'),
+      'back' => AppScope.of(context).model.t('ai_copy_002'),
+      'detail' => AppScope.of(context).model.t('ai_copy_003'),
+      _ => AppScope.of(context).model.t('ai_copy_004'),
     };
     final instruction =
         widget.roleInstructions[role] ??
         switch (role) {
-          'front' => say(
-            'Apoyá el billete sobre una superficie mate. Mantené el celular paralelo y encuadrá las cuatro esquinas. Dejá el número de serie completo a la vista, sin taparlo con los dedos.',
-            'Place the note on a matte surface. Hold the phone parallel and frame all four corners. Keep the full serial number visible and avoid covering it with your fingers.',
-          ),
-          'back' => say(
-            'Dá vuelta el billete y alumbrá el dorso de forma pareja. Encuadrá las cuatro esquinas y dejá a la vista el número de serie si está impreso de este lado.',
-            'Turn the note over and light the back evenly. Frame all four corners and keep the serial number visible if it is printed on this side.',
-          ),
-          'detail' => say(
-            'Ubicá la banda o el hilo de seguridad. Acercá el celular, centrá un tramo visible y esperá que enfoque. Si hay reflejos, cambiá apenas el ángulo.',
-            'Find the security strip or thread. Move the phone closer, center a visible section and let it focus. Adjust the angle slightly if there is glare.',
-          ),
-          _ => say(
-            'Sostené el billete entre el celular y una ventana o luz blanca difusa. Encuadrá las cuatro esquinas para que se vea la marca de agua. Evitá el sol directo.',
-            'Hold the note between your phone and a window or diffuse white light. Frame all four corners so the watermark can be seen. Avoid direct sunlight.',
-          ),
+          'front' => AppScope.of(context).model.t('ai_copy_058'),
+          'back' => AppScope.of(context).model.t('ai_copy_059'),
+          'detail' => AppScope.of(context).model.t('ai_copy_060'),
+          _ => AppScope.of(context).model.t('ai_copy_061'),
         };
     return Scaffold(
-      appBar: AppBar(title: Text(say('Captura guiada', 'Guided capture'))),
+      appBar: AppBar(title: Text(AppScope.of(context).model.t('ai_copy_005'))),
       body: SafeArea(
         child: failed
             ? Center(
@@ -196,19 +182,16 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        say(
-                          'Cámara trasera no disponible. Revisá los permisos de cámara en Ajustes.',
-                          'Rear camera unavailable. Check camera permissions in Settings.',
-                        ),
-                      ),
+                      Text(AppScope.of(context).model.t('ai_copy_062')),
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: () {
                           setState(() => failed = false);
                           unawaited(open());
                         },
-                        child: Text(say('Reintentar', 'Retry')),
+                        child: Text(
+                          AppScope.of(context).model.t('ai_copy_006'),
+                        ),
                       ),
                     ],
                   ),
@@ -299,10 +282,7 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
                           const SizedBox(height: 12),
                           if (captureFailed && !capturing)
                             Text(
-                              say(
-                                'No se pudo tomar la foto. Probá de nuevo.',
-                                'Could not take the photo. Try again.',
-                              ),
+                              AppScope.of(context).model.t('ai_copy_063'),
                               style: TextStyle(color: colors.primary),
                             ),
                           if (!capturing)
@@ -310,7 +290,7 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
                               onPressed: take,
                               icon: const Icon(Icons.camera_alt_outlined),
                               label: Text(
-                                say('Tomar foto ahora', 'Take photo now'),
+                                AppScope.of(context).model.t('ai_copy_007'),
                               ),
                             ),
                         ],
