@@ -26,7 +26,10 @@ Análisis Flutter sin incidencias y 21 pruebas automatizadas aprobadas.
   guardado, recambio de día, tercera revisión e invitación optativa a reseñar.
 - Pruebas de plataforma: identidad y unidades de anuncios, errores de tienda,
   ausencia de derecho durante pago pendiente, filtros de analítica y banners
-  descartados al ocultar una ruta o llegar respuestas tardías.
+  descartados al ocultar una ruta o llegar respuestas tardías en la migración
+  original. El flujo actual conserva las cargas durante la navegación mediante
+  una caché acotada, con una sola vista por anuncio y descarte al quitar anuncios
+  o cerrar el servicio.
 - Pruebas UI: selección manual completa hasta resultado único, pantallas de
   320/390/768 px, referencia visual del inicio y herramientas de luz con texto
   ampliado al 200%, pausa, reanudación y salida.

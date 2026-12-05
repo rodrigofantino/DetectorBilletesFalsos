@@ -19,8 +19,45 @@ void main() {
       );
   });
 
-  test('pre-v3 catalog, translations and artwork match pinned Git blobs', () {
-    expect(catalog.notes.length, 334);
+  test('denomination series sort by year and retain stable IDs', () {
+    final rows = <Map<String, Object>>[
+      {'note_id': 'ars_20', 'series': 'Unknown year'},
+      {'note_id': 'ars_20_2000', 'series': '2000', 'issue_year': 2000},
+      {'note_id': 'ars_20_2017', 'series': '2017', 'issue_year': 2017},
+      {'note_id': 'ars_20_undated', 'series': 'Also unknown'},
+      {'note_id': 'ars_20_2017_b', 'series': '2017 B', 'issue_year': 2017},
+      {'note_id': 'ars_50', 'denomination': '50'},
+    ];
+    final catalog = Catalog()
+      ..loadJson(
+        jsonEncode({
+          'CurrencyInfo': [
+            for (final row in rows)
+              {
+                'country': 'Argentina',
+                'currency': 'ars',
+                'denomination': '20',
+                ...row,
+              },
+          ],
+        }),
+        '{}',
+      );
+    final original = catalog.byId('ars_20')!;
+    final variants = catalog.seriesFor(original);
+    expect(variants.map((note) => note.id), [
+      'ars_20_2017',
+      'ars_20_2017_b',
+      'ars_20_2000',
+      'ars_20',
+      'ars_20_undated',
+    ]);
+    expect(variants[3], same(original));
+    expect(catalog.seriesFor(catalog.byId('ars_50')!).single.id, 'ars_50');
+  });
+
+  test('pre-v3 notes and artwork remain pinned alongside catalog additions', () {
+    expect(catalog.notes.length, 347);
     expect(catalog.countries.length, 101);
     expect(catalog.supportedLocales.length, 62);
     final manifest = jsonDecode(
@@ -29,11 +66,22 @@ void main() {
     expect(manifest['baseline_commit'], 'a2c7a05');
     final python = Platform.isWindows ? 'python' : 'python3';
     final result = Process.runSync(python, [
-      'tool/import_baseline.py',
-      '--check',
+      'tool/check_catalog_baseline.py',
     ]);
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
   });
+
+  test(
+    'Flutter subscription labels preserve the imported localization assets',
+    () {
+      expect(
+        catalog.text('ai_copy_016', 'en'),
+        'Choose your subscription plan',
+      );
+      expect(catalog.text('ai_copy_049', 'en'), 'View subscriptions');
+      expect(catalog.text('ai_copy_049', 'es'), 'Ver planes de IA');
+    },
+  );
 
   test('every active locale retains nonempty banknote and review text', () {
     for (final locale in catalog.supportedLocales) {

@@ -30,6 +30,49 @@ void main() {
       PlatformServices.bannerUnitFor('main_menu', production: false),
       'ca-app-pub-3940256099942544/6300978111',
     );
+    expect(
+      PlatformServices.bannerUnitFor('ai_review', production: true),
+      'ca-app-pub-4703386652643425/1828795717',
+    );
+    expect(
+      PlatformServices.bannerUnitFor('ai_review', production: false),
+      'ca-app-pub-3940256099942544/6300978111',
+    );
+  });
+
+  test('iOS uses its own ad units and only configured placements', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    final services = PlatformServices(await SharedPreferences.getInstance());
+    addTearDown(services.dispose);
+    for (final entry in {
+      'main_menu': '7094608414',
+      'tool': '3965707185',
+      'ai_review': '9012205648',
+      'guided_review': '8344110900',
+      'review_result': '8344110900',
+      'currency_info': '1339543841',
+      'manual_selection': '1339543841',
+    }.entries) {
+      expect(services.supportsBannerPlacement(entry.key), isTrue);
+      expect(
+        PlatformServices.bannerUnitFor(entry.key, production: true),
+        'ca-app-pub-4703386652643425/${entry.value}',
+      );
+    }
+    expect(
+      PlatformServices.bannerUnitFor('main_menu', production: false),
+      'ca-app-pub-3940256099942544/2934735716',
+    );
+    expect(
+      PlatformServices.interstitialUnitFor(production: true),
+      'ca-app-pub-4703386652643425/5264532326',
+    );
+    expect(
+      PlatformServices.interstitialUnitFor(production: false),
+      'ca-app-pub-3940256099942544/4411468910',
+    );
   });
 
   test('optional analytics drops unapproved fields and events', () {

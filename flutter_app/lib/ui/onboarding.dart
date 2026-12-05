@@ -6,16 +6,18 @@ import 'onboarding_intro.dart';
 import 'security_lines.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onDone, this.onSignIn});
+  const OnboardingScreen({super.key, required this.onDone});
 
   final VoidCallback onDone;
-  final VoidCallback? onSignIn;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static final _currentPagePlaceholder = RegExp(r'\$\{[^}]+ \+ 1\}');
+  static final _pageCountPlaceholder = RegExp(r'\$\{[^}]+\}');
+
   final _controller = PageController();
   int _page = 0;
 
@@ -73,7 +75,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     ];
     final last = _page == pages.length - 1;
-    final signIn = widget.onSignIn;
     final accent = pages[_page].accent;
 
     return Scaffold(
@@ -91,7 +92,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Expanded(
                         child: Semantics(
                           label: AppScope.of(context).model.t('ai_copy_100'),
-                          value: AppScope.of(context).model.t('ai_copy_101'),
+                          value: model
+                              .t('ai_copy_101')
+                              .replaceAll(
+                                _currentPagePlaceholder,
+                                '${_page + 1}',
+                              )
+                              .replaceAll(
+                                _pageCountPlaceholder,
+                                '${pages.length}',
+                              ),
                           child: Row(
                             spacing: 5,
                             children: [
@@ -142,17 +152,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Expanded(
                         child: FilledButton(
                           onPressed: last
-                              ? signIn ?? widget.onDone
+                              ? widget.onDone
                               : () => _goTo(_page + 1),
-                          child: Text(
-                            last
-                                ? signIn == null
-                                      ? AppScope.of(context).model
-                                            .t('ai_copy_056')
-                                      : AppScope.of(context).model
-                                            .t('ai_copy_057')
-                                : model.t('next'),
-                          ),
+                          child: Text(model.t(last ? 'ai_copy_056' : 'next')),
                         ),
                       ),
                     ],

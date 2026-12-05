@@ -11,13 +11,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/catalog.dart';
 import '../core/app_model.dart';
-import '../services/ai_account.dart';
+import '../services/app_banner.dart';
+import '../services/apple_ai_subscription.dart';
 import '../services/guest_session.dart';
 import '../services/platform_services.dart';
 import '../services/play_ai_subscription.dart';
-import 'account_sign_in_buttons.dart';
 import 'ai_capture.dart';
 import 'app.dart';
+import 'subscription_copy.dart';
 
 String? genericReviewTitle(
   Map? metadata, {
@@ -53,14 +54,11 @@ String? genericReviewTitle(
 }
 
 class AiReviewScreen extends StatefulWidget {
-  const AiReviewScreen({
-    super.key,
-    this.onboardingDone,
-    this.autoStartAfterSignIn = true,
-  });
+  const AiReviewScreen({super.key}) : subscriptionsOnly = false;
 
-  final VoidCallback? onboardingDone;
-  final bool autoStartAfterSignIn;
+  const AiReviewScreen.subscriptions({super.key}) : subscriptionsOnly = true;
+
+  final bool subscriptionsOnly;
 
   @override
   State<AiReviewScreen> createState() => _AiReviewScreenState();
@@ -69,7 +67,7 @@ class AiReviewScreen extends StatefulWidget {
 enum _AnalysisStage { identification, report }
 
 class _AiReviewScreenState extends State<AiReviewScreen> {
-  static const endpoint = AiAccount.endpoint;
+  static const endpoint = GuestSession.endpoint;
   static const initialRoles = AiCaptureScreen.initialRoles;
   final client = http.Client();
   StreamSubscription<List<PurchaseDetails>>? purchases;
@@ -78,15 +76,64 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   String? requestId;
   bool busy = false;
   bool connecting = true;
-  bool sessionReady = false;
   bool subscriptionPaymentPending = false;
+  bool showPurchasePlans = false;
   String? error;
   _AnalysisStage? analysisStage;
+
+  bool get available => endpoint.isNotEmpty && GuestSession.isSupported;
 
   bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get canUsePlaySubscription =>
       isAndroid && account?['playSubscriptionAvailable'] == true;
+  bool get canUseAppleSubscription =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      account?['appleSubscriptionAvailable'] == true;
+  bool get canUseSubscription =>
+      canUsePlaySubscription || canUseAppleSubscription;
+  bool get canCheckout =>
+      canUseSubscription &&
+      account?['premium'] != true &&
+      account?['subscriptionActive'] != true &&
+      !subscriptionPaymentPending;
+
+  PlatformServices? _observedServices;
+  Future<void>? _accountRefresh;
+  int _accountRevision = 0;
+
+  bool get hasSubscriptionAccess =>
+      account?['premium'] == true || account?['subscriptionActive'] == true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final services = AppScope.of(context).services;
+    if (_observedServices == services) return;
+    _observedServices?.removeListener(_onPlatformServicesChanged);
+    _observedServices = services..addListener(_onPlatformServicesChanged);
+  }
+
+  void _onPlatformServicesChanged() {
+    if (!mounted || !canUseSubscription) return;
+    final services = _observedServices;
+    final plan = services?.activeSubscriptionPlan;
+    final validUntil = services?.activeSubscriptionValidUntil;
+    final accountExpiry = DateTime.tryParse(
+      '${account?['subscriptionValidUntil'] ?? ''}',
+    );
+    if (plan != null &&
+        validUntil != null &&
+        (account?['subscriptionActive'] != true ||
+            account?['subscriptionPlan'] != plan ||
+            accountExpiry == null ||
+            !accountExpiry.isAtSameMomentAs(validUntil))) {
+      // Account updates also notify services. Share the in-flight request and
+      // leave network failures recoverable through the next explicit action.
+      unawaited(refresh().catchError((Object _) {}));
+    }
+  }
 
   @override
   void initState() {
@@ -106,6 +153,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   @override
   void dispose() {
     purchases?.cancel();
+    _observedServices?.removeListener(_onPlatformServicesChanged);
     client.close();
     super.dispose();
   }
@@ -115,7 +163,6 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     Map<String, dynamic>? body,
     String? key,
     String? expectedUserId,
-    bool delete = false,
   }) async {
     final base = Uri.parse(endpoint);
     final localDebug =
@@ -135,9 +182,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       'Idempotency-Key': ?key,
     };
     final response =
-        await (delete
-                ? client.delete(uri, headers: headers)
-                : body == null
+        await (body == null
                 ? client.get(uri, headers: headers)
                 : client.post(uri, headers: headers, body: jsonEncode(body)))
             .timeout(switch (path) {
@@ -151,25 +196,12 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   }
 
   Future<String> _bearer(String? expectedUserId) async {
-    if (GuestSession.enabled) {
-      final session = await GuestSession.connect();
-      if (expectedUserId != null && session.userId != expectedUserId) {
-        throw const FormatException('device_access_required');
-      }
-      return session.bearer;
+    final session = await GuestSession.connect();
+    if (expectedUserId != null && session.userId != expectedUserId) {
+      throw const FormatException('device_access_required');
     }
-    final user = (await AiAccount.auth).currentUser;
-    if (expectedUserId != null && user?.uid != expectedUserId) {
-      throw const FormatException('sign_in_required');
-    }
-    final token = await user?.getIdToken();
-    if (token == null) throw const FormatException('sign_in_required');
-    return token;
+    return session.bearer;
   }
-
-  Future<String?> _userId() async => GuestSession.enabled
-      ? GuestSession.userId
-      : (await AiAccount.auth).currentUser?.uid;
 
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
@@ -180,6 +212,15 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     try {
       await action();
     } catch (failure) {
+      if (mounted &&
+          failure is FormatException &&
+          failure.message == 'no_credits') {
+        try {
+          if (!await ensureAnalysisAccess()) return;
+        } catch (_) {
+          // Preserve the original failure if the account cannot be refreshed.
+        }
+      }
       if (mounted) {
         final detail =
             failure is FormatException &&
@@ -200,41 +241,45 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     }
   }
 
-  Future<void> refresh() async {
-    final userId = GuestSession.enabled
-        ? (await GuestSession.connect()).userId
-        : await _userId();
+  Future<void> refresh() =>
+      _accountRefresh ??= _refreshAccount().whenComplete(() {
+        _accountRefresh = null;
+      });
+
+  Future<void> _refreshAccount() async {
+    final revision = _accountRevision;
+    final userId = (await GuestSession.connect()).userId;
     final result = await api('/account', expectedUserId: userId);
-    final currentUserId = await _userId();
-    if (!mounted || currentUserId == null || currentUserId != userId) return;
-    _applyAccount(result, currentUserId);
-    final onboarded = GuestSession.enabled ? null : widget.onboardingDone;
-    if (onboarded != null) {
-      onboarded();
-    } else if (!GuestSession.enabled &&
-        canUsePlaySubscription &&
-        result['subscriptionActive'] != true) {
-      unawaited(_restorePlaySubscriptionSilently());
+    if (!mounted ||
+        GuestSession.userId != userId ||
+        revision != _accountRevision) {
+      return;
     }
+    _applyAccount(result, userId);
+  }
+
+  Future<bool> ensureAnalysisAccess() async {
+    await refresh();
+    if (!mounted) return false;
+    if (hasSubscriptionAccess || (account?['credits'] as int? ?? 0) > 0) {
+      return true;
+    }
+    if (!canUseSubscription) throw const FormatException('no_credits');
+    setState(() {
+      showPurchasePlans = true;
+    });
+    return false;
   }
 
   void _applyAccount(Map<String, dynamic> result, String userId) {
+    _accountRevision++;
     setState(() => account = result);
     AppScope.of(context).services.updateSubscriptionAds(result, userId: userId);
   }
 
   Future<void> connectAutomatically() async {
     try {
-      if (endpoint.isEmpty) return;
-      final signedIn = GuestSession.enabled || await AiAccount.hasSession();
-      if (mounted && signedIn) {
-        setState(() => sessionReady = true);
-        await run(refresh);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => error = AppScope.of(context).model.t('ai_copy_065'));
-      }
+      if (available) await run(refresh);
     } finally {
       if (mounted) setState(() => connecting = false);
     }
@@ -242,65 +287,6 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
 
   Map<String, dynamic>? pendingAnalysis;
   Map<String, dynamic>? pendingIdentification;
-
-  Future<void> signIn(bool apple) async {
-    await run(() async {
-      await AiAccount.signIn(apple: apple);
-      if (mounted) {
-        setState(() => sessionReady = true);
-        await refresh();
-      }
-    });
-    if (mounted &&
-        widget.autoStartAfterSignIn &&
-        widget.onboardingDone == null &&
-        (account?['premium'] == true ||
-            (account?['credits'] as int? ?? 0) > 0)) {
-      await startAnalysis();
-    }
-  }
-
-  Future<void> signOut({bool disconnectGoogle = false}) async {
-    await AiAccount.signOut(disconnectGoogle: disconnectGoogle);
-    if (mounted) {
-      setState(() {
-        account = null;
-        sessionReady = false;
-        subscriptionPaymentPending = false;
-        requestId = null;
-        pendingAnalysis = null;
-        pendingIdentification = null;
-      });
-    }
-  }
-
-  Future<void> deleteAccount() => run(() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(AppScope.of(context).model.t('ai_copy_008')),
-        content: Text(
-          account?['subscriptionActive'] == true
-              ? AppScope.of(context).model.t('ai_copy_066')
-              : AppScope.of(context).model.t('ai_copy_067'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(AppScope.of(context).model.t('ai_copy_009')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final usedApple = await AiAccount.reauthenticateForDeletion();
-    await api('/account', delete: true);
-    await signOut(disconnectGoogle: !usedApple);
-  });
 
   String noteLabel(Banknote value) {
     final model = AppScope.of(context).model;
@@ -396,6 +382,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   }
 
   Future<void> startAnalysis() => run(() async {
+    if (!await ensureAnalysisAccess()) return;
+    if (!mounted) return;
     if (pendingIdentification case final retry?) {
       await _identifyCaptured(retry);
       return;
@@ -407,7 +395,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         context: context,
         builder: (dialog) => AlertDialog(
           title: Text(AppScope.of(context).model.t('ai_copy_012')),
-          content: Text(AppScope.of(context).model.t('ai_copy_070')),
+          content: Text(AppScope.of(context).model.t('ai_copy_095')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
@@ -579,93 +567,55 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     );
   }
 
-  Future<void> buyPlaySubscription() => run(() async {
-    final accountId = account?['playAccountId'];
-    if (!canUsePlaySubscription || accountId is! String) {
+  Future<void> buySubscription(ProductDetails product) => run(() async {
+    await refresh();
+    if (!mounted || !canCheckout) return;
+    final userId = GuestSession.userId;
+    final PurchaseParam purchase;
+    if (canUsePlaySubscription && product is GooglePlayProductDetails) {
+      final accountId = account?['playAccountId'];
+      if (accountId is! String) {
+        throw const FormatException('store_unavailable');
+      }
+      purchase = GooglePlayPurchaseParam(
+        productDetails: product,
+        offerToken: product.offerToken,
+        applicationUserName: accountId,
+      );
+    } else if (canUseAppleSubscription &&
+        appleAiSubscriptionProducts.contains(product.id)) {
+      final token = account?['appleAppAccountToken'];
+      if (token is! String ||
+          !RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+          ).hasMatch(token)) {
+        throw const FormatException('app_account_token_missing');
+      }
+      purchase = PurchaseParam(
+        productDetails: product,
+        applicationUserName: token,
+      );
+    } else {
       throw const FormatException('store_unavailable');
-    }
-    final store = InAppPurchase.instance;
-    if (!await store.isAvailable()) {
-      throw const FormatException('store_unavailable');
-    }
-    final response = await store.queryProductDetails({
-      playAiSubscriptionProduct,
-    });
-    final plans = playAiSubscriptionPlans(response.productDetails);
-    if (plans.isEmpty) throw const FormatException('product_unavailable');
-    if (!mounted) return;
-    unawaited(AppScope.of(context).services.trackAiPurchaseScreenView());
-    final savings = playAiYearlySavings(plans);
-    final selected = await showDialog<GooglePlayProductDetails>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        title: Text(AppScope.of(context).model.t('ai_copy_016')),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Chip(
-                  avatar: const Icon(FeatureIcons.aiAnalysis, size: 18),
-                  label: Text(AppScope.of(context).model.t('ai_copy_017')),
-                ),
-                Chip(
-                  avatar: const Icon(Icons.visibility_off_outlined, size: 18),
-                  label: Text(AppScope.of(context).model.t('ai_copy_018')),
-                ),
-              ],
-            ),
-            Text(
-              AppScope.of(context).model.t('ai_copy_075'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            for (final plan in PlayAiSubscriptionPlan.values)
-              if (plans[plan] case final GooglePlayProductDetails product)
-                _PlayPlanCard(
-                  title: plan == PlayAiSubscriptionPlan.month
-                      ? AppScope.of(context).model.t('ai_copy_019')
-                      : AppScope.of(context).model.t('ai_copy_020'),
-                  price: product.price,
-                  period: plan == PlayAiSubscriptionPlan.month
-                      ? AppScope.of(context).model.t('ai_copy_021')
-                      : AppScope.of(context).model.t('ai_copy_022'),
-                  badge: plan == PlayAiSubscriptionPlan.year && savings != null
-                      ? AppScope.of(context).model.t('ai_copy_023')
-                      : null,
-                  onPressed: () => Navigator.pop(dialog, product),
-                ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
-          ),
-        ],
-      ),
-    );
-    if (selected == null ||
-        !mounted ||
-        account?['playAccountId'] != accountId ||
-        account?['subscriptionActive'] == true ||
-        subscriptionPaymentPending) {
-      return;
     }
     final services = AppScope.of(context).services;
     await services.prepareAiSubscriptionCheckout();
-    if (!await store.buyNonConsumable(
-      purchaseParam: GooglePlayPurchaseParam(
-        productDetails: selected,
-        offerToken: selected.offerToken,
-        applicationUserName: accountId,
-      ),
-    )) {
+    try {
+      if (!mounted ||
+          !canCheckout ||
+          GuestSession.userId != userId ||
+          !(ModalRoute.isCurrentOf(context) ?? true)) {
+        await services.cancelAiSubscriptionCheckout();
+        return;
+      }
+      if (!await InAppPurchase.instance.buyNonConsumable(
+        purchaseParam: purchase,
+      )) {
+        throw const FormatException('purchase_not_started');
+      }
+    } catch (_) {
       await services.cancelAiSubscriptionCheckout();
-      throw const FormatException('purchase_not_started');
+      rethrow;
     }
     unawaited(services.trackAiSubscriptionCheckoutStarted());
   });
@@ -680,31 +630,32 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     }
   });
 
+  Future<void> manageAppleSubscription() => run(() async {
+    final uri = Uri.https('apps.apple.com', '/account/subscriptions');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw const FormatException('store_unavailable');
+    }
+  });
+
   Future<void> redeem(
     PurchaseDetails purchase, {
     bool restoring = false,
   }) async {
-    final subscription = purchase.productID == playAiSubscriptionProduct;
     final accountId = account?['playAccountId'];
     if (accountId is! String ||
-        (subscription
-            ? !canUsePlaySubscription
-            : GuestSession.enabled ||
-                  account?['creditProductId'] != purchase.productID)) {
+        !canUsePlaySubscription ||
+        purchase.productID != playAiSubscriptionProduct) {
       return;
     }
-    if (subscription && purchase is GooglePlayPurchaseDetails) {
+    if (!restoring && purchase is GooglePlayPurchaseDetails) {
       final owner = purchase.billingClientPurchase.obfuscatedAccountId;
-      if ((!GuestSession.enabled || !restoring) &&
-          owner != null &&
-          owner != accountId)
-        return;
+      if (owner != null && owner != accountId) return;
     }
-    if (subscription && purchase.status == PurchaseStatus.pending) {
+    if (purchase.status == PurchaseStatus.pending) {
       if (mounted) setState(() => subscriptionPaymentPending = true);
       return;
     }
-    if (subscription && purchase.status == PurchaseStatus.error) {
+    if (purchase.status == PurchaseStatus.error) {
       if (mounted) {
         setState(() => error = AppScope.of(context).model.t('ai_copy_076'));
       }
@@ -717,17 +668,15 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final token = purchase.verificationData.serverVerificationData;
     if (token.isEmpty || !redeeming.add(token)) return;
     try {
-      final userId = await _userId();
+      final userId = GuestSession.userId;
       if (userId == null || account?['playAccountId'] != accountId) return;
       final result = await api(
-        subscription ? '/subscriptions/play/redeem' : '/credits/redeem',
+        '/subscriptions/play/redeem',
         body: {'purchaseToken': token},
         expectedUserId: userId,
       );
-      final currentUserId = await _userId();
-      if (!mounted || currentUserId != userId) return;
-      if (subscription &&
-          !restoring &&
+      if (!mounted || GuestSession.userId != userId) return;
+      if (!restoring &&
           purchase.status == PurchaseStatus.purchased &&
           result['subscriptionActive'] == true &&
           result['subscriptionValidUntil'] is String &&
@@ -738,22 +687,18 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
       }
       _applyAccount(result, userId);
       setState(() {
-        if (subscription) subscriptionPaymentPending = false;
+        subscriptionPaymentPending = false;
         error = null;
       });
-      // The backend acknowledges verified subscriptions and consumes legacy credits.
+      // The backend acknowledges verified subscriptions.
     } catch (failure) {
       if (!mounted || account?['playAccountId'] != accountId) return;
-      if (subscription &&
-          failure is FormatException &&
-          failure.message == 'purchase_pending') {
+      if (failure is FormatException && failure.message == 'purchase_pending') {
         setState(() => subscriptionPaymentPending = true);
       } else {
         setState(() {
-          if (subscription) subscriptionPaymentPending = false;
-          error = subscription
-              ? AppScope.of(context).model.t('ai_copy_077')
-              : AppScope.of(context).model.t('ai_copy_078');
+          subscriptionPaymentPending = false;
+          error = AppScope.of(context).model.t('ai_copy_077');
         });
       }
     } finally {
@@ -771,24 +716,13 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     return result.pastPurchases;
   }
 
-  Future<void> recoverCredits() => run(() async {
-    final creditProduct = account?['creditProductId'];
-    for (final item in await _playPurchases()) {
-      if (item.productID != creditProduct) continue;
-      await redeem(item);
-    }
-  });
-
   Future<bool> _restorePlaySubscription() async {
     final accountId = account?['playAccountId'];
     if (!canUsePlaySubscription || accountId is! String) return false;
-    final matches = GuestSession.enabled
-        ? (await _playPurchases())
-              .where(
-                (purchase) => purchase.productID == playAiSubscriptionProduct,
-              )
-              .toList()
-        : await playAiOwnedSubscriptions(accountId);
+    final purchases = await _playPurchases();
+    final matches = purchases.where(
+      (purchase) => purchase.productID == playAiSubscriptionProduct,
+    );
     if (!mounted || account?['playAccountId'] != accountId) return false;
     for (final purchase in matches) {
       await redeem(purchase, restoring: true);
@@ -799,20 +733,35 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     return matches.isNotEmpty;
   }
 
-  Future<void> _restorePlaySubscriptionSilently() async {
-    try {
-      await _restorePlaySubscription();
-    } catch (_) {
-      // Store availability can be retried from the subscription controls.
-    }
-  }
-
   Future<void> recoverPlaySubscription() => run(() async {
     if (await _restorePlaySubscription() || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppScope.of(context).model.t('ai_copy_079'))),
     );
   });
+
+  Future<void> recoverAppleSubscription() => run(() async {
+    final result = await AppScope.of(context).services.restorePurchases();
+    if (!mounted) return;
+    if (result == PurchaseRestoreResult.unavailable) {
+      throw const FormatException('store_unavailable');
+    }
+    await refresh();
+    if (result != PurchaseRestoreResult.restored && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppScope.of(context).model.t('ai_copy_109'))),
+      );
+    }
+  });
+
+  Widget subscriptionRestoreButton(AppModel model) => TextButton(
+    onPressed: busy
+        ? null
+        : canUseAppleSubscription
+        ? recoverAppleSubscription
+        : recoverPlaySubscription,
+    child: Text(model.t('ai_copy_050')),
+  );
 
   List<String> recentIdentificationNotes(AppModel model) {
     final reviews = <({String noteId, int milliseconds})>[
@@ -979,6 +928,9 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final disclaimer = AppScope.of(context).model.t('ai_copy_084');
     return Scaffold(
       appBar: AppBar(title: Text(title)),
+      bottomNavigationBar: hasSubscriptionAccess
+          ? null
+          : AppBanner.ai(services: AppScope.of(context).services),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -1094,165 +1046,205 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final model = AppScope.of(context).model;
     final credits = account?['credits'] as int? ?? 0;
-    final premium = account?['premium'] == true;
-    final canRecoverCredits =
-        !GuestSession.enabled &&
-        isAndroid &&
-        account?['creditProductId'] != null;
-    final welcome = !GuestSession.enabled && widget.onboardingDone != null;
+    final premium = hasSubscriptionAccess;
+    final subscriptionsOnly = widget.subscriptionsOnly;
+    final showPlans =
+        canUseSubscription &&
+        !premium &&
+        account?['subscriptionActive'] != true &&
+        (subscriptionsOnly || showPurchasePlans);
+    final planScreen = subscriptionsOnly || showPlans;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          welcome
-              ? AppScope.of(context).model.t('ai_copy_041')
-              : AppScope.of(context).model.t('ai_copy_042'),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (endpoint.isEmpty)
-            Text(AppScope.of(context).model.t('ai_copy_089'))
-          else if (connecting)
-            const LinearProgressIndicator()
-          else if (account == null && (GuestSession.enabled || sessionReady))
-            FilledButton(
-              onPressed: busy ? null : () => run(refresh),
-              child: Text(AppScope.of(context).model.t('ai_copy_043')),
-            )
-          else if (account == null) ...[
-            Text(
-              AppScope.of(context).model.t('ai_copy_090'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 24),
-            AccountSignInButtons(
-              spanish: AppScope.of(context).model.locale.startsWith('es'),
-              appleLabel: AppScope.of(context).model.t('ai_copy_113'),
-              googleLabel: AppScope.of(context).model.t('ai_copy_112'),
-              showApple: AiAccount.offersApple,
-              onApple: busy ? null : () => signIn(true),
-              onGoogle: busy ? null : () => signIn(false),
-            ),
-          ] else ...[
-            if (premium)
-              const Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Chip(
-                  avatar: Icon(Icons.workspace_premium_outlined),
-                  label: Text('Premium'),
-                ),
-              )
-            else
-              Text(
-                AppScope.of(context).model
-                    .t('ai_copy_091')
-                    .replaceAll('{credits}', '$credits'),
-              ),
-            const SizedBox(height: 12),
-            if (premium || credits > 0) ...[
-              FilledButton.icon(
-                onPressed: busy
-                    ? null
-                    : () {
-                        if (pendingAnalysis != null) {
-                          unawaited(run(submitAnalysis));
-                        } else {
-                          unawaited(startAnalysis());
-                        }
-                      },
-                icon: const Icon(Icons.document_scanner_outlined),
-                label: Text(
-                  pendingAnalysis != null
-                      ? AppScope.of(context).model.t('ai_copy_044')
-                      : pendingIdentification != null
-                      ? AppScope.of(context).model.t('ai_copy_045')
-                      : AppScope.of(context).model.t('ai_copy_046'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (analysisStage case final stage?)
-                _AnalysisProgress(
-                  message: switch (stage) {
-                    _AnalysisStage.identification => AppScope.of(
-                      context,
-                    ).model.t('ai_copy_092'),
-                    _AnalysisStage.report => AppScope.of(
-                      context,
-                    ).model.t('ai_copy_093'),
-                  },
-                  detail: stage == _AnalysisStage.identification
-                      ? AppScope.of(context).model.t('ai_copy_094')
-                      : null,
-                )
-              else
-                Text(AppScope.of(context).model.t('ai_copy_095')),
-              const SizedBox(height: 12),
-            ],
-            OutlinedButton.icon(
-              onPressed: busy ? null : openHistory,
-              icon: const Icon(Icons.history),
-              label: Text(AppScope.of(context).model.t('ai_copy_014')),
-            ),
-            if (canUsePlaySubscription) ...[
-              const SizedBox(height: 12),
-              if (account?['subscriptionActive'] == true)
-                OutlinedButton(
-                  onPressed: busy ? null : managePlaySubscription,
-                  child: Text(AppScope.of(context).model.t('ai_copy_047')),
-                )
-              else
-                FilledButton.tonalIcon(
-                  onPressed: busy || subscriptionPaymentPending
-                      ? null
-                      : buyPlaySubscription,
-                  icon: const Icon(FeatureIcons.aiAnalysis),
-                  label: Text(
-                    subscriptionPaymentPending
-                        ? AppScope.of(context).model.t('ai_copy_048')
-                        : AppScope.of(context).model.t('ai_copy_049'),
-                  ),
-                ),
-              TextButton(
-                onPressed: busy ? null : recoverPlaySubscription,
-                child: Text(AppScope.of(context).model.t('ai_copy_050')),
-              ),
-            ],
-            if (canRecoverCredits)
-              TextButton(
-                onPressed: busy ? null : recoverCredits,
-                child: Text(AppScope.of(context).model.t('ai_copy_096')),
-              ),
-            if (account != null && !GuestSession.enabled) ...[
-              OutlinedButton(
-                onPressed: busy ? null : () => run(signOut),
-                child: Text(AppScope.of(context).model.t('ai_copy_051')),
-              ),
-              TextButton(
-                onPressed: busy ? null : deleteAccount,
-                child: Text(AppScope.of(context).model.t('ai_copy_008')),
-              ),
-            ],
-          ],
-          if (welcome)
-            TextButton(
-              onPressed: busy ? null : widget.onboardingDone,
-              child: Text(AppScope.of(context).model.t('ai_copy_052')),
-            ),
-          if (!welcome && !premium && !canUsePlaySubscription)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(AppScope.of(context).model.t('ai_copy_097')),
-            ),
-          if (busy && analysisStage == null) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(error!),
+        title: Text(model.t(planScreen ? 'ai_copy_016' : 'ai_copy_042')),
+        automaticallyImplyLeading: !planScreen,
+        actions: [
+          if (planScreen)
+            CloseButton(
+              onPressed: subscriptionsOnly
+                  ? () => Navigator.maybePop(context)
+                  : () => setState(() {
+                      showPurchasePlans = false;
+                    }),
             ),
         ],
       ),
+      bottomNavigationBar: !planScreen && !premium
+          ? AppBanner.ai(
+              services: AppScope.of(context).services,
+            )
+          : null,
+      body: showPlans
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _SubscriptionPlanList(
+                        useAppStore: canUseAppleSubscription,
+                        onPurchase: busy || !canCheckout
+                            ? null
+                            : buySubscription,
+                      ),
+                    ),
+                    if (busy) const LinearProgressIndicator(),
+                    if (subscriptionPaymentPending)
+                      Text(model.t('ai_copy_048')),
+                    if (error case final message?) Text(message),
+                    subscriptionRestoreButton(model),
+                    if (canUseAppleSubscription)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () => launchUrl(
+                              Uri.parse('https://app-simple.com.ar/privacy/'),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            child: Text(
+                              model.locale == 'es'
+                                  ? 'Política de privacidad'
+                                  : 'Privacy Policy',
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => launchUrl(
+                              Uri.parse(
+                                'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+                              ),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            child: Text(
+                              model.locale == 'es'
+                                  ? 'Términos de uso'
+                                  : 'Terms of Use',
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (!available)
+                  Text(
+                    model.t(subscriptionsOnly ? 'ai_copy_097' : 'ai_copy_089'),
+                  )
+                else if (connecting)
+                  const LinearProgressIndicator()
+                else if (account == null)
+                  FilledButton(
+                    onPressed: busy ? null : () => run(refresh),
+                    child: Text(AppScope.of(context).model.t('ai_copy_043')),
+                  )
+                else ...[
+                  if (premium)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Chip(
+                        avatar: Icon(Icons.workspace_premium_outlined),
+                        label: Text('Premium'),
+                      ),
+                    )
+                  else if (!subscriptionsOnly)
+                    Text(
+                      AppScope.of(context).model
+                          .t('ai_copy_091')
+                          .replaceAll('{credits}', '$credits'),
+                    ),
+                  const SizedBox(height: 12),
+                  if (!subscriptionsOnly) ...[
+                    FilledButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              if (pendingAnalysis != null) {
+                                unawaited(run(submitAnalysis));
+                              } else {
+                                unawaited(startAnalysis());
+                              }
+                            },
+                      icon: const Icon(Icons.document_scanner_outlined),
+                      label: Text(
+                        pendingAnalysis != null
+                            ? AppScope.of(context).model.t('ai_copy_044')
+                            : pendingIdentification != null
+                            ? AppScope.of(context).model.t('ai_copy_045')
+                            : AppScope.of(context).model.t('ai_copy_046'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (analysisStage case final stage?)
+                      _AnalysisProgress(
+                        message: switch (stage) {
+                          _AnalysisStage.identification => AppScope.of(
+                            context,
+                          ).model.t('ai_copy_092'),
+                          _AnalysisStage.report => AppScope.of(
+                            context,
+                          ).model.t('ai_copy_093'),
+                        },
+                        detail: stage == _AnalysisStage.identification
+                            ? AppScope.of(context).model.t('ai_copy_094')
+                            : null,
+                      )
+                    else
+                      Text(AppScope.of(context).model.t('ai_copy_095')),
+                    const SizedBox(height: 12),
+                  ],
+                  if (canUseSubscription) ...[
+                    if (account?['subscriptionActive'] == true)
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : canUseAppleSubscription
+                            ? manageAppleSubscription
+                            : managePlaySubscription,
+                        child: Text(
+                          AppScope.of(context).model.t('ai_copy_047'),
+                        ),
+                      )
+                    else if (!premium && !subscriptionPaymentPending)
+                      FilledButton.tonalIcon(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() => showPurchasePlans = true),
+                        icon: const Icon(FeatureIcons.aiAnalysis),
+                        label: Text(model.t('ai_copy_049')),
+                      ),
+                    if (subscriptionPaymentPending)
+                      Text(model.t('ai_copy_048')),
+                    subscriptionRestoreButton(model),
+                  ],
+                  if (!subscriptionsOnly)
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : openHistory,
+                      icon: const Icon(Icons.history),
+                      label: Text(model.t('ai_copy_014')),
+                    ),
+                ],
+                if (account != null && !premium && !canUseSubscription)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(AppScope.of(context).model.t('ai_copy_097')),
+                  ),
+                if (busy && analysisStage == null)
+                  const LinearProgressIndicator(),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(error!),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -1319,11 +1311,280 @@ class _AnalysisProgress extends StatelessWidget {
   }
 }
 
-class _PlayPlanCard extends StatelessWidget {
-  const _PlayPlanCard({
+typedef _StorePlans = ({
+  Map<PlayAiSubscriptionPlan, ProductDetails> products,
+  int? yearlySavings,
+});
+
+String _formatSavings(String template, int savings) {
+  final prefixPercent = RegExp(r'%(\s*\$[\p{L}_]*)', unicode: true);
+  final prefixMatch = prefixPercent.firstMatch(template);
+  if (prefixMatch != null) {
+    return template.replaceRange(
+      prefixMatch.start,
+      prefixMatch.end,
+      '$savings%',
+    );
+  }
+  final translatedPercent = RegExp(
+    r'%([^$]{0,30})(\$[\p{L}_]*)',
+    unicode: true,
+  );
+  final translatedMatch = translatedPercent.firstMatch(template);
+  if (translatedMatch != null) {
+    return template.replaceRange(
+      translatedMatch.start,
+      translatedMatch.end,
+      '$savings%${translatedMatch.group(1)}',
+    );
+  }
+  final placeholder = RegExp(r'\$[\p{L}_]*', unicode: true);
+  if (placeholder.hasMatch(template)) {
+    return template.replaceAll(placeholder, '$savings');
+  }
+  final percentIndex = template.indexOf('%');
+  if (percentIndex == 0) return '$savings%${template.substring(1)}';
+  if (percentIndex > 0) {
+    return template.replaceRange(percentIndex, percentIndex + 1, '$savings%');
+  }
+  return '$savings%';
+}
+
+class _SubscriptionPlanList extends StatefulWidget {
+  const _SubscriptionPlanList({
+    required this.useAppStore,
+    required this.onPurchase,
+  });
+
+  final bool useAppStore;
+  final ValueChanged<ProductDetails>? onPurchase;
+
+  @override
+  State<_SubscriptionPlanList> createState() => _SubscriptionPlanListState();
+}
+
+class _SubscriptionPlanListState extends State<_SubscriptionPlanList> {
+  final _pageController = PageController();
+  late Future<_StorePlans?> _plans = _loadPlans();
+  int _page = 0;
+  bool _tracked = false;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _showPage(int page) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pageController.jumpToPage(page);
+    } else {
+      unawaited(
+        _pageController.animateToPage(
+          page,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+  }
+
+  Future<_StorePlans?> _loadPlans() async {
+    final store = InAppPurchase.instance;
+    try {
+      if (!await store.isAvailable()) return null;
+      if (widget.useAppStore) {
+        final response = await store.queryProductDetails(
+          appleAiSubscriptionProducts,
+        );
+        final products = appleAiProducts(response.productDetails);
+        if (products.isEmpty && response.error != null) return null;
+        return (
+          products: {
+            PlayAiSubscriptionPlan.month: ?products[appleAiMonthlyProduct],
+            PlayAiSubscriptionPlan.year: ?products[appleAiYearlyProduct],
+          },
+          yearlySavings: aiSubscriptionYearlySavings({
+            PlayAiSubscriptionPlan.month: ?products[appleAiMonthlyProduct],
+            PlayAiSubscriptionPlan.year: ?products[appleAiYearlyProduct],
+          }),
+        );
+      }
+      final response = await store.queryProductDetails({
+        playAiSubscriptionProduct,
+      });
+      final products = playAiSubscriptionPlans(response.productDetails);
+      if (products.isEmpty && response.error != null) return null;
+      return (
+        products: products,
+        yearlySavings: aiSubscriptionYearlySavings(products),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _trackVisiblePlans() {
+    if (_tracked || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tracked || !(ModalRoute.isCurrentOf(context) ?? true)) {
+        return;
+      }
+      _tracked = true;
+      unawaited(AppScope.of(context).services.trackAiPurchaseScreenView());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = AppScope.of(context).model;
+    final copy = subscriptionCopy[model.locale] ?? subscriptionCopy['en']!;
+    final labels = MaterialLocalizations.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final colors = Theme.of(context).colorScheme;
+    return FutureBuilder<_StorePlans?>(
+      future: _plans,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        final plans = snapshot.data;
+        if (plans == null || plans.products.isEmpty) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(model.t(plans == null ? 'ai_copy_111' : 'ai_copy_097')),
+                TextButton(
+                  onPressed: () => setState(() => _plans = _loadPlans()),
+                  child: Text(model.t('ai_copy_006')),
+                ),
+              ],
+            ),
+          );
+        }
+        _trackVisiblePlans();
+        final savings = plans.yearlySavings;
+        final savingsTemplate = model.t('ai_copy_023');
+        final badge = savings == null
+            ? null
+            : _formatSavings(savingsTemplate, savings);
+        final monthlyProduct = plans.products[PlayAiSubscriptionPlan.month];
+        final savingsBasis = savings == null || monthlyProduct == null
+            ? null
+            : '12 × ${monthlyProduct.price} ${model.t('ai_copy_021')}';
+        final onPurchase = widget.onPurchase;
+        final pages = [
+          for (final plan in [
+            PlayAiSubscriptionPlan.year,
+            PlayAiSubscriptionPlan.month,
+          ])
+            if (plans.products[plan] case final product?)
+              (plan: plan, product: product),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: pages.length,
+                onPageChanged: (page) => setState(() => _page = page),
+                itemBuilder: (context, index) {
+                  final (plan: plan, product: product) = pages[index];
+                  final yearly = plan == PlayAiSubscriptionPlan.year;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: _SubscriptionPlanCard(
+                      title: model.t(yearly ? 'ai_copy_020' : 'ai_copy_019'),
+                      price: product.price,
+                      period: model.t(yearly ? 'ai_copy_022' : 'ai_copy_021'),
+                      badge: yearly ? badge : null,
+                      savingsBasis: yearly ? savingsBasis : null,
+                      yearly: yearly,
+                      aiChecks: model.locale == 'en'
+                          ? 'AI-powered banknote security check'
+                          : model.t('ai_copy_017'),
+                      noAds: model.t('ai_copy_018'),
+                      appFeaturesHeading: model.t('menu_explore'),
+                      appFeatures: [
+                        (
+                          Icons.checklist_rounded,
+                          model.t('guided_review_subtitle'),
+                        ),
+                        (Icons.menu_book_rounded, model.t('menu_currency')),
+                        (Icons.light_mode_rounded, model.t('uv_title')),
+                        (
+                          Icons.water_drop_outlined,
+                          model.t('watermark_title'),
+                        ),
+                      ],
+                      terms: copy.terms,
+                      subscribe: copy.subscribe,
+                      onPressed: onPurchase == null
+                          ? null
+                          : () => onPurchase(product),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (pages.length > 1)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: labels.previousPageTooltip,
+                    icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
+                    onPressed: _page == 0 ? null : () => _showPage(_page - 1),
+                  ),
+                  ExcludeSemantics(
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        for (var i = 0; i < pages.length; i++)
+                          Container(
+                            width: _page == i ? 18 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: _page == i
+                                  ? colors.primary
+                                  : colors.outline,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: labels.nextPageTooltip,
+                    icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
+                    onPressed: _page == pages.length - 1
+                        ? null
+                        : () => _showPage(_page + 1),
+                  ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SubscriptionPlanCard extends StatelessWidget {
+  const _SubscriptionPlanCard({
     required this.title,
     required this.price,
     required this.period,
+    required this.yearly,
+    required this.aiChecks,
+    required this.noAds,
+    required this.appFeaturesHeading,
+    required this.appFeatures,
+    this.savingsBasis,
+    required this.terms,
+    required this.subscribe,
     required this.onPressed,
     this.badge,
   });
@@ -1331,80 +1592,248 @@ class _PlayPlanCard extends StatelessWidget {
   final String title;
   final String price;
   final String period;
+  final bool yearly;
+  final String aiChecks;
+  final String noAds;
+  final String appFeaturesHeading;
+  final List<(IconData, String)> appFeatures;
+  final String? savingsBasis;
+  final String terms;
+  final String subscribe;
   final String? badge;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
-    final highlighted = badge != null;
+    final accent = yearly ? const Color(0xffe5ceff) : const Color(0xff92f6d6);
+    final foreground = yearly
+        ? const Color(0xfffaf3ff)
+        : const Color(0xffecfff8);
     return Card(
       margin: EdgeInsets.zero,
-      color: Color.alphaBlend(
-        accent.withValues(alpha: highlighted ? .14 : .04),
-        theme.colorScheme.surface,
-      ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: highlighted ? accent : theme.colorScheme.outline,
-        ),
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: accent.withValues(alpha: .55)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(title, style: theme.textTheme.titleMedium),
-                  if (badge case final savings?)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart,
+            colors: yearly
+                ? const [Color(0xff58377d), Color(0xff201434)]
+                : const [Color(0xff175e50), Color(0xff0c2529)],
+          ),
+        ),
+        child: CustomPaint(
+          painter: _SubscriptionTexture(accent),
+          child: SingleChildScrollView(
+            key: PageStorageKey(yearly),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      yearly
+                          ? Icons.auto_awesome_rounded
+                          : Icons.calendar_today_rounded,
+                      color: accent,
+                    ),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w700,
                       ),
-                      decoration: BoxDecoration(
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      price,
+                      style: theme.textTheme.headlineLarge?.copyWith(
                         color: accent,
-                        borderRadius: BorderRadius.circular(20),
+                        fontWeight: FontWeight.w700,
                       ),
-                      child: Text(
-                        savings,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onPrimary,
+                    ),
+                    Text(
+                      period,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (badge case final savings?)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          savings,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: const Color(0xff201434),
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
+                  ],
+                ),
+                if (savingsBasis case final basis?)
                   Text(
-                    price,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: accent,
-                      fontWeight: FontWeight.w700,
+                    basis,
+                    textDirection: TextDirection.ltr,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: foreground.withValues(alpha: .82),
                     ),
                   ),
-                  Text(period, style: theme.textTheme.bodyMedium),
-                ],
-              ),
-            ],
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .23),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: accent.withValues(alpha: .25)),
+                  ),
+                  child: Column(
+                    spacing: 10,
+                    children: [
+                      for (final (icon, label) in [
+                        (Icons.document_scanner_outlined, aiChecks),
+                        (Icons.block_rounded, noAds),
+                      ])
+                        Row(
+                          spacing: 10,
+                          children: [
+                            Icon(icon, color: accent, size: 20),
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: foreground,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  appFeaturesHeading,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: foreground.withValues(alpha: .9),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (icon, label) in appFeatures)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .20),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: foreground.withValues(alpha: .14),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, color: accent, size: 18),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                label,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: foreground,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: onPressed,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: const Color(0xff141926),
+                      disabledBackgroundColor: foreground.withValues(
+                        alpha: .14,
+                      ),
+                      disabledForegroundColor: foreground.withValues(
+                        alpha: .75,
+                      ),
+                    ),
+                    child: Text(subscribe),
+                  ),
+                ),
+                Text(
+                  terms,
+                  style: theme.textTheme.bodySmall?.copyWith(color: foreground),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _SubscriptionTexture extends CustomPainter {
+  const _SubscriptionTexture(this.accent);
+
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()
+      ..color = accent.withValues(alpha: .13)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (var y = -48.0; y < size.height + 48; y += 9) {
+      final line = Path()
+        ..moveTo(0, y + 38)
+        ..cubicTo(
+          size.width * .45,
+          y + 38,
+          size.width * .55,
+          y - 65,
+          size.width,
+          y - 26,
+        );
+      canvas.drawPath(line, ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SubscriptionTexture oldDelegate) =>
+      oldDelegate.accent != accent;
 }
 
 const _reportGreen = Color(0xffa8eb92);

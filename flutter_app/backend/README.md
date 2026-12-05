@@ -1,7 +1,8 @@
 # Backend privado de análisis
 
-La app envía el token de ID de Firebase Authentication como bearer después
-de iniciar sesión con Google o Apple. Configurá `BANKNOTE_FIREBASE_PROJECT`
+La app usa una sesión de dispositivo como bearer. Las compilaciones anteriores
+envían un token de Firebase Authentication después de iniciar sesión con Google
+o Apple. Para ese flujo anterior, configurá `BANKNOTE_FIREBASE_PROJECT`
 con el ID exacto del proyecto de Authentication y usá credenciales de
 aplicación con permisos `firebaseauth.users.get` y `firebaseauth.users.delete`
 en ese proyecto. El servidor verifica firma, proyecto, vencimiento, proveedor
@@ -157,10 +158,10 @@ El informe distingue la presencia visible de una banda o un hilo de su
 comportamiento al inclinar el billete. La toma a contraluz aporta evidencia
 para la marca de agua y un hilo embebido cuando la iluminación lo permite.
 
-## Prueba sin cuenta de la app
+## Análisis con IA sin cuenta
 
 `POST /guest/session` emite una sesión anónima después de verificar el
-dispositivo. Activá el cliente de prueba con `--dart-define=AI_GUEST_MODE=true`.
+dispositivo. Es el acceso que usa la app en Android e iOS.
 El servidor requiere `GUEST_SESSION_SECRET`, un secreto estable de al menos
 32 caracteres. Rotarlo cambia las credenciales y saldos de invitado. Usá un
 secreto distinto para cada entorno y guardalo en el gestor de secretos.
@@ -180,15 +181,19 @@ secreto distinto para cada entorno y guardalo en el gestor de secretos.
   entorno de desarrollo existe `APPLE_DEVICECHECK_DEVELOPMENT=true`. Un iPhone
   ya marcado no vuelve a recibir los dos chequeos después de reinstalar. El
   saldo sin usar se conserva durante la instalación que lo recibió.
+  El cliente genera tokens independientes para consultar y actualizar el bit;
+  desplegá esta versión del backend antes de distribuir el cliente actualizado.
+  La actualización del bit y el guardado de créditos no son una transacción
+  compartida: si el servidor falla entre ambos pasos, el bono puede perderse.
 
-Probá con dispositivos físicos y bases de datos separadas antes de activar el
-modo en producción. Las compilaciones anteriores conservan su acceso con
+Probá con dispositivos físicos y bases de datos separadas antes de publicar.
+Las compilaciones anteriores conservan su acceso con
 Google o Apple. Los saldos e informes anteriores quedan con esas cuentas y no
 se migran automáticamente a un dispositivo invitado.
 
 ## Suscripciones con Google Play
 
-El producto `fkebilldetector_ai` usa los planes autorrenovables `month` y
+El producto `fakebilldetector_ai` usa los planes autorrenovables `month` y
 `year`. La app lee de Play los precios de los planes base. La cuenta vinculada
 tiene chequeos con IA ilimitados y sin anuncios mientras el período pagado
 esté vigente. Si se cancela la renovación, los beneficios siguen disponibles
@@ -202,8 +207,8 @@ Habilitá `PLAY_SUBSCRIPTIONS_ENABLED=true` y `PLAY_ALLOW_TEST_PURCHASES=true`
 en un backend de pruebas con datos separados para probar ambos planes en el
 canal interno de Google Play. En producción habilitá solo
 `PLAY_SUBSCRIPTIONS_ENABLED=true`. `POST /subscriptions/play/redeem` recibe el
-token de compra con la sesión Firebase autenticada. El servidor verifica la
-cuenta, el plan, el pago y el período, y confirma la compra con Google Play.
+token de compra con la sesión autenticada. El servidor verifica la identidad,
+el plan, el pago y el período, y confirma la compra con Google Play.
 La cuenta y el flujo de IA vuelven a verificar los períodos al usarse. Esta
 implementación no requiere notificaciones de Play para renovar el acceso en
 la próxima consulta.
@@ -213,7 +218,46 @@ las cuentas anteriores. **Recuperar compras** verifica el comprobante de Play
 y, si corresponde, reasigna el acceso a otro Android. Los comprobantes
 vinculados a las cuentas Firebase anteriores siguen en su flujo original.
 La compra histórica `remove_ads` se recupera por separado. La compra de
-suscripciones en App Store todavía requiere productos y verificación de Apple.
+suscripciones de App Store usa StoreKit y la API de servidor de Apple.
+
+## Suscripciones de App Store
+
+Instalá `backend/play-requirements.txt` para el servidor local o
+`backend/cloud-requirements.txt` en Cloud Run; ambos fijan la Apple App Store
+Server Library en 3.1.2. En App Store Connect, configurá los productos
+autorrenovables `fakebanknotedetector_ai_month` y
+`fakebanknotedetector_ai_year` para el bundle `com.appsimple.fakebanknotedetector`.
+Los números internos de producto de App Store Connect no se envían a StoreKit.
+
+Habilitá `APPLE_SUBSCRIPTIONS_ENABLED=true` y configurá en el entorno del
+backend `APPLE_ISSUER_ID`, `APPLE_KEY_ID` y `APPLE_PRIVATE_KEY_PATH`. El último
+debe apuntar al archivo `.p8` de clave In-App Purchase de App Store Connect,
+montado como secreto privado fuera del repositorio. El servidor usa el bundle
+ID fijo documentado arriba y las raíces públicas Apple incluidas en
+`backend/apple_root_certificates/`; esas raíces se cargan localmente y no se
+descargan al iniciar el servidor. En producción, configurá `APPLE_APP_ID` con
+el ID numérico de la app de App Store Connect. La verificación firmada de
+producción queda cerrada si falta ese valor. Para pruebas de sandbox sin el ID,
+habilitá explícitamente `APPLE_SUBSCRIPTIONS_ALLOW_SANDBOX=true`. No guardes la
+clave `.p8` ni sus contenidos en Git o en los logs.
+
+`GET /account` devuelve `appleAppAccountToken`, un UUID estable asociado a la
+cuenta del backend. StoreKit lo incluye en cada compra nueva.
+`POST /subscriptions/apple/redeem` recibe el JWS de transacción de StoreKit y
+`restore: true` solo durante una restauración explícita. El servidor verifica
+la firma/cadena del JWS con la Apple App Store Server Library y las raíces
+locales; luego confirma transacción y estado actual con App Store Server API.
+Solo concede acceso para esos productos, bundle, períodos vigentes y
+transacciones no revocadas.
+El servidor vincula cada `originalTransactionId` a la cuenta backend: una
+compra normal exige que el `appAccountToken` firmado coincida y no transfiere
+titularidad. Una restauración explícita puede transferir una transacción activa
+entre cuentas invitadas de iOS cuando ya existe un owner invitado, pero nunca
+desde o hacia cuentas Firebase ni para una primera reclamación con token
+distinto o ausente. `GET /account` y las operaciones de análisis revalidan las
+filas Apple cada cinco minutos y usan una respuesta verificada por un máximo de
+quince minutos ante una caída transitoria de Apple. No se implementaron
+notificaciones de servidor de App Store.
 
 ## Recuperación de créditos anteriores con Google Play
 

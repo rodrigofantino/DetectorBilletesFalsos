@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.116** (Android versionCode **2116**). El número supera
+La versión Flutter es **2.128** (Android versionCode **2128**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.116.0+2116`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.128.0+2128`.
 
 ## Abrir en VS Code
 
@@ -23,10 +23,11 @@ La configuración **Android · debug** de F5 sirve para empezar.
 La carpeta local `.codex/` y `run_codex_full_permisions.bat` están en la raíz
 padre del repositorio, junto a `flutter_app/`. El BAT usa su propia ubicación
 como directorio de Codex mediante `%~dp0`; ambos quedan fuera de Git.
-**Android · Firebase local** usa el archivo de configuración ignorado explicado
-más abajo. **Web · UI preview** permite revisar la interfaz en el navegador.
-**iOS · Firebase local** usa `config/ios-auth-defines.json` y habilita el botón
-de Apple para las pruebas con Firebase.
+**Android · Analítica local** usa `config/local-defines.json`.
+**Android · IA local** e **iOS · IA local** usan respectivamente los archivos
+ignorados `config/android-auth-defines.json` y `config/ios-auth-defines.json`.
+**Web · UI preview** permite revisar la interfaz y las herramientas manuales
+en el navegador.
 
 ## Probar y exportar para iOS
 
@@ -48,18 +49,17 @@ de Apple para las pruebas con Firebase.
 La configuración de iOS requiere iOS 15 o superior y usa Swift Package Manager.
 La primera compilación descarga las dependencias nativas. La cámara del flujo
 de IA tiene permiso de iOS y requiere un backend configurado para el análisis.
-Las funciones de Google Play, ML Kit, brillo, anuncios y analítica de Android
-quedan pendientes de integración en iOS. El manifiesto usa el identificador
-de muestra de Google para iOS y los anuncios están desactivados en esa
-plataforma. Para activar publicidad, crear la app iOS en AdMob y configurar
-su ID de aplicación y sus propias unidades de banner e intersticial.
+Las funciones de Google Play, ML Kit, brillo y analítica de Android quedan
+pendientes de integración en iOS. Los anuncios iOS usan unidades propias para
+el menú, las herramientas, IA, selección e información de billetes y la
+revisión manual, además del intersticial de revisión manual.
 
 ## Funciones conservadas
 
 | Función de 2.108 | Implementación Flutter |
 | --- | --- |
 | Catálogo por país, denominación y serie | Catálogo offline, búsqueda de países, fichas y visor con anterior/siguiente |
-| Referencias oficiales | 334 billetes, 101 países, 334 imágenes sin recomprimir, enlaces al emisor |
+| Referencias oficiales | 347 billetes, 101 países, 350 imágenes sin recomprimir, enlaces al emisor |
 | Idiomas | Los mismos 62 idiomas, selector persistente, idioma del teléfono y dirección RTL |
 | Guía asistida | Confirmación del billete, pasos oficiales o guía genérica, tres respuestas y resultado |
 | Reconocimiento por texto | Activity CameraX + ML Kit original; análisis local y confirmación manual de candidatos |
@@ -71,6 +71,17 @@ su ID de aplicación y sus propias unidades de banner e intersticial.
 | Compras | Restauración de las compras anteriores de `remove_ads` en Google Play |
 | Reseñas | Acción manual nativa con alternativa Play; feedback optativo en segunda revisión |
 | Analítica | Mismo proyecto Firebase, consentimiento explícito y lista limitada de eventos |
+
+Los banners se reutilizan durante la navegación mediante una caché acotada por
+unidad y tamaño. Ocultar una pantalla retira la vista del anuncio y conserva
+la carga ya iniciada; la misma instancia sólo puede mostrarse en una pantalla
+a la vez. No se precargan todas las unidades al abrir la app. Los adaptativos
+usan el ancho disponible dentro de su contenedor; IA conserva el formato fijo
+de 320 × 50 dp. La renovación de anuncios visibles sigue la configuración de
+AdMob. Se conservan hasta cuatro banners inactivos durante diez minutos. Si
+falla la carga inicial, se reintenta con esperas de 30, 60 y hasta 120 segundos
+sólo mientras la pantalla esté visible y la app en primer plano. Los fallos
+de renovación no descartan un anuncio que ya se estaba mostrando.
 
 La aplicación registra observaciones; no certifica autenticidad. Las imágenes
 de Maldivas conservan la indicación SPECIMEN. El visor limita el tamaño físico
@@ -99,42 +110,29 @@ servidor habilita Google Play. El chequeo con IA y la ausencia de anuncios
 duran hasta el final del período pagado. Un reembolso confirmado retira los
 beneficios de la suscripción. Quienes compraron `remove_ads` por separado
 conservan la ausencia de anuncios. La app conserva los análisis de bienvenida
-y los créditos ya acreditados. La suscripción de App Store está pendiente.
+y los créditos ya acreditados. En iOS, la suscripción requiere configurar
+StoreKit y el servidor de App Store.
 
-## Firebase local
+## Análisis con IA sin cuenta
 
-El acceso de producción a IA usa Google o Apple a través de Firebase
-Authentication. Al abrir la app sin una sesión activa, se presenta una
-introducción de cuatro pantallas. Con una sesión activa se abre el inicio.
-La primera plantea qué mirar cuando un billete genera dudas. Las siguientes
-presentan la revisión asistida, el análisis con IA, el catálogo y los visores.
-Con el backend configurado, la última pantalla ofrece iniciar sesión. El
-usuario puede saltar la introducción y usar el catálogo y las herramientas
-manuales durante esa ejecución. El backend acredita dos usos al crear la
-cuenta Firebase por primera vez.
+La introducción se puede completar o saltar y la app lo recuerda en esa
+instalación. Al abrir el análisis con IA, la app obtiene una sesión automática
+tras verificar el dispositivo con Play Integrity en Android o DeviceCheck en
+iOS. El servidor asigna dos chequeos de bienvenida. Si reinstalás en el mismo
+Android con el mismo perfil y firma, se recupera el saldo anterior. En iOS,
+una reinstalación de un dispositivo ya marcado empieza sin créditos gratuitos.
 
-Habilitá ambos proveedores en el mismo proyecto Firebase configurado en el
-backend. Registrá cada bundle ID y package Android que se vaya a distribuir,
-con las huellas de la firma correspondiente. En Apple Developer habilitá
-Sign in with Apple para el identificador iOS. Para el flujo de Apple que
-usa el navegador, configurá el Services ID y el callback que muestra Firebase.
+En Android y iOS, el bloque de IA usa un banner fijo de 320 × 50 dp debajo
+de las instrucciones y de la captura de fotos. La franja tiene espacio propio
+fuera del área de los controles. Los informes generados en tiempo real se
+presentan sin anuncios.
 
-Pasá los valores del SDK de la plataforma con `--dart-define-from-file`.
-El archivo local debe incluir `AI_BACKEND_URL`, `AI_FIREBASE_OPTIONS`
-(una cadena JSON con `apiKey`, `appId`, `messagingSenderId`, `projectId`
-y `authDomain`), `AI_GOOGLE_CLIENT_ID` (cliente iOS) y
-`AI_GOOGLE_SERVER_CLIENT_ID` (cliente OAuth web).
-En iOS configurá también `AI_GOOGLE_REVERSED_CLIENT_ID` en el archivo
-local ignorado `ios/Flutter/Auth.local.xcconfig`, con el esquema del cliente
-iOS que entrega Firebase. El archivo de opciones de un Android y el de
-un iPhone usan los identificadores de sus respectivas aplicaciones.
-Configurá `AI_APPLE_ENTITLEMENTS = Runner/Runner.entitlements` en ese mismo
-archivo para firmar iOS con la capacidad de Apple. Activá `AI_APPLE_ENABLED`
-cuando estén configurados el inicio de sesión y la revocación de Apple.
-Para ofrecerlo también en Android, activá
-`AI_APPLE_ANDROID_ENABLED` tras verificar allí el flujo web.
+Pasá `AI_BACKEND_URL` con `--dart-define-from-file`. En Android incluí
+`PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, el número del proyecto vinculado a
+Play Integrity. La configuración y las pruebas con dispositivos físicos se
+describen en el [backend](backend/README.md#análisis-con-ia-sin-cuenta).
 
-La configuración de Authentication es independiente de la de Analytics.
+## Firebase Analytics local
 
 La app funciona offline sin configuración Firebase. La analítica queda
 desactivada si no se proporciona la configuración válida del proyecto
@@ -145,10 +143,12 @@ python tool/prepare_local_config.py PATH_TO_EXISTING/firebase_options.json
 flutter run --dart-define-from-file=config/local-defines.json
 ```
 
-`config/local-defines.json` está ignorado. Ya se preparó en el checkout de
-migración usando la configuración existente de esta máquina. El archivo
-original no se modificó. La recopilación sigue apagada hasta aceptar el
-consentimiento; no se envían fotografías, texto OCR, número de serie,
+`config/local-defines.json` está ignorado y no viene incluido en el checkout.
+Generalo desde las opciones Firebase existentes de esta máquina antes de usar
+el perfil **Android · Analítica local**. El perfil **Android · IA local** y el
+comando release combinan ese archivo con `config/android-auth-defines.json`.
+El archivo original no se modifica. La recopilación sigue apagada hasta aceptar
+el consentimiento; no se envían fotografías, texto OCR, número de serie,
 billete elegido ni respuestas.
 
 ## Analítica de análisis con IA y suscripciones
@@ -234,7 +234,7 @@ la consulta final.
 
 ```powershell
 flutter build apk --debug --dart-define-from-file=config/local-defines.json
-flutter build appbundle --release --dart-define-from-file=config/local-defines.json
+flutter build appbundle --release --dart-define-from-file=config/local-defines.json --dart-define-from-file=config/android-auth-defines.json
 ```
 
 El APK de prueba se genera en `build/app/outputs/flutter-apk/app-debug.apk`.

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -50,6 +51,8 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(server.account(user)['credits'], 2)
             server.analyze(user, 'guest-first-report', self.request, self.notes, self.inspect)
             self.assertEqual(server.account(install(0)['userId'])['credits'], 1)
+            server.analyze(user, 'guest-second-report', self.request, self.notes, self.inspect)
+            self.assertEqual(server.account(install(0)['userId'])['credits'], 0)
             with self.assertRaises(server.ApiError):
                 server.guest_session({'platform': 'android'}, android_proof=Mock(
                     side_effect=server.guest_devices.GuestProofError('invalid_device_proof')))
@@ -69,6 +72,47 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(server.account(first['userId'])['credits'], 2)
             self.assertEqual(server.account(repeated['userId'])['credits'], 0)
 
+    def test_ios_devicecheck_uses_distinct_tokens_for_query_and_update(self):
+        key = Path(self.directory.name) / 'devicecheck-key.p8'
+        key.write_text('test key')
+        environment = {
+            'APPLE_GUEST_ENABLED': 'true', 'APPLE_DEVICECHECK_KEY_FILE': str(key),
+            'APPLE_DEVICECHECK_KEY_ID': 'key-id', 'APPLE_DEVICECHECK_TEAM_ID': 'team-id',
+        }
+        proof = {'deviceToken': 'query-token-' * 3, 'updateDeviceToken': 'update-token-' * 3}
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.side_effect = [b'Bit State Not Found', b'']
+        with patch.dict('os.environ', environment), \
+                patch.dict('sys.modules', {'jwt': SimpleNamespace(encode=lambda *a, **k: 'jwt')}), \
+                patch('urllib.request.urlopen', return_value=response) as send:
+            self.assertEqual(server.guest_devices.apple_device_check(proof, 'query_two_bits'),
+                             {'bit0': False, 'bit1': False})
+            server.guest_devices.apple_device_check(proof, 'update_two_bits', {'bit0': True})
+            self.assertEqual([json.loads(call.args[0].data)['device_token'] for call in send.call_args_list],
+                             [proof['deviceToken'], proof['updateDeviceToken']])
+            with self.assertRaises(server.guest_devices.GuestProofError):
+                server.guest_devices.apple_device_check(
+                    {'deviceToken': proof['deviceToken'], 'updateDeviceToken': proof['deviceToken']},
+                    'update_two_bits', {'bit0': True})
+
+    def test_ios_ambiguous_devicecheck_update_does_not_repeat_trial(self):
+        bits = {'bit0': False, 'bit1': False}
+
+        def check(_data, action, value=None):
+            if action == 'query_two_bits':
+                return dict(bits)
+            bits.update(value)
+            raise TimeoutError('Apple updated the bit but the response was lost')
+
+        request = {'platform': 'ios', 'installationId': 'a' * 43}
+        with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8, 'APPLE_DEVICECHECK_TRIAL_BIT': 'bit0'}):
+            with self.assertRaises(server.ApiError):
+                server.guest_session(request, apple_check=check)
+            session = server.guest_session(request, apple_check=check)
+            self.assertEqual(server.account(session['userId'])['credits'], 0)
+
     def test_verified_play_guest_restore_moves_access_without_copying_trial(self):
         with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8}):
             def device(value):
@@ -80,12 +124,12 @@ class ServerTest(unittest.TestCase):
         purchase = {
             'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.play_account_id(first)},
             'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
-            'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+            'lineItems': [{'productId': 'fakebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
                            'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
                            'latestSuccessfulOrderId': 'GPA.test'}],
         }
         order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
-            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
+            {'productId': 'fakebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
         ]}
         server.record_play_subscription(first, token, request=Mock(side_effect=[purchase, order]))
         self.assertTrue(server.account(first)['subscriptionActive'])
@@ -106,12 +150,12 @@ class ServerTest(unittest.TestCase):
                     'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.digest(user)},
                     'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
                     'acknowledgementState': 'ACKNOWLEDGEMENT_STATE_PENDING',
-                    'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': plan},
+                    'lineItems': [{'productId': 'fakebilldetector_ai', 'offerDetails': {'basePlanId': plan},
                                    'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
                                    'latestSuccessfulOrderId': 'GPA.test'}],
                 }
                 order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
-                    {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
+                    {'productId': 'fakebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '4', 'nanos': 990000000}},
                 ]}
                 request = Mock(side_effect=[purchase, order, None])
                 server.record_play_subscription(user, token, request=request)
@@ -121,8 +165,17 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual(snapshot['subscriptionPlan'], plan)
                 self.assertLessEqual(datetime.fromisoformat(snapshot['subscriptionValidUntil']), expiry)
                 self.assertEqual(snapshot['credits'], 2)
-                request.assert_called_with(f'purchases/subscriptions/fkebilldetector_ai/tokens/{token}:acknowledge',
+                request.assert_called_with(f'purchases/subscriptions/fakebilldetector_ai/tokens/{token}:acknowledge',
                                            acknowledge=True)
+                with server.transaction() as db:
+                    db.execute('UPDATE users SET credits=0 WHERE id=?', (user,))
+                server.analyze(user, f'{plan}-zero-credits', self.request, self.notes, self.inspect)
+                self.assertEqual(server.account(user)['credits'], 0)
+                with self.assertRaises(server.ApiError) as failure:
+                    server.analyze(user, f'{plan}-failed-report', self.request, self.notes,
+                                   Mock(side_effect=ValueError('upstream failure')))
+                self.assertEqual(failure.exception.code, 'analysis_failed')
+                self.assertEqual(server.account(user)['credits'], 0)
                 purchase.update(subscriptionState='SUBSCRIPTION_STATE_CANCELED',
                                 acknowledgementState='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED')
                 server.record_play_subscription(
@@ -149,7 +202,7 @@ class ServerTest(unittest.TestCase):
             'externalAccountIdentifiers': {'obfuscatedExternalAccountId': 'other-account'},
             'subscriptionState': 'SUBSCRIPTION_STATE_ACTIVE',
             'acknowledgementState': 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
-            'lineItems': [{'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+            'lineItems': [{'productId': 'fakebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
                            'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(),
                            'latestSuccessfulOrderId': 'GPA.test'}],
         }
@@ -162,7 +215,7 @@ class ServerTest(unittest.TestCase):
                 server.record_play_subscription(user, token, request=Mock(return_value={**purchase, 'testPurchase': {}}))
             self.assertEqual(denied.exception.code, 'invalid_purchase')
         order = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
-            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
+            {'productId': 'fakebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
         ]}
         server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, order]))
         snapshot = server.account(user)
@@ -178,7 +231,7 @@ class ServerTest(unittest.TestCase):
         user = server.authenticate('Bearer signed.firebase.token', Mock(return_value=self.firebase_claims()))
         token = 'verified-token-resubscribe'
         expiry = datetime.now(timezone.utc) + timedelta(days=10)
-        item = {'productId': 'fkebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
+        item = {'productId': 'fakebilldetector_ai', 'offerDetails': {'basePlanId': 'month'},
                 'autoRenewingPlan': {}, 'expiryTime': expiry.isoformat(), 'latestSuccessfulOrderId': 'GPA.paid'}
         purchase = {
             'externalAccountIdentifiers': {'obfuscatedExternalAccountId': server.digest(user)},
@@ -187,10 +240,10 @@ class ServerTest(unittest.TestCase):
             'lineItems': [item],
         }
         paid = {'purchaseToken': token, 'state': 'PROCESSED', 'lineItems': [
-            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '5'}},
+            {'productId': 'fakebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '5'}},
         ]}
         confirmation = {**paid, 'lineItems': [
-            {'productId': 'fkebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
+            {'productId': 'fakebilldetector_ai', 'total': {'currencyCode': 'USD', 'units': '0'}},
         ]}
         server.record_play_subscription(user, token, request=Mock(side_effect=[purchase, paid]))
         item.update(latestSuccessfulOrderId='GPA.confirmation',

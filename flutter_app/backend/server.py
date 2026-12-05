@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Lock
 
 import catalog_inbox
+import apple_subscriptions
 import guest_devices
 import outside_catalog
 from persistence import FirestoreStore, SqliteStore, sqlite_transaction
@@ -31,7 +32,7 @@ FIREBASE_PROVIDERS = ('google.com', 'apple.com')
 RECENT_AUTH_SECONDS = 300
 FIREBASE_APP_LOCK = Lock()
 PACKAGE_ID = 'com.appsimple.DetectorBilleteFalso2'
-PLAY_SUBSCRIPTION_PRODUCT = 'fkebilldetector_ai'
+PLAY_SUBSCRIPTION_PRODUCT = 'fakebilldetector_ai'
 PLAY_SUBSCRIPTION_PLANS = frozenset(('month', 'year'))
 PLAY_RECHECK = timedelta(minutes=5)
 PLAY_VERIFICATION_LIFETIME = timedelta(minutes=15)
@@ -106,6 +107,16 @@ def initialize():
         )''')
         if not any(row['name'] == 'paid_order_id' for row in db.execute('PRAGMA table_info(play_subscriptions)')):
             db.execute('ALTER TABLE play_subscriptions ADD COLUMN paid_order_id TEXT')
+        db.execute('''CREATE TABLE IF NOT EXISTS apple_subscriptions (
+            user_id TEXT NOT NULL, original_transaction_id TEXT NOT NULL,
+            transaction_id TEXT, plan TEXT NOT NULL, expiry TEXT NOT NULL,
+            checked_at TEXT NOT NULL, active INTEGER NOT NULL,
+            environment TEXT NOT NULL,
+            PRIMARY KEY(user_id, original_transaction_id)
+        )''')
+        db.execute('''CREATE TABLE IF NOT EXISTS apple_subscription_owners (
+            original_transaction_id TEXT PRIMARY KEY, user_id TEXT NOT NULL
+        )''')
         db.execute('CREATE TABLE IF NOT EXISTS premium_reservations (user_id TEXT, report_id TEXT, PRIMARY KEY(user_id, report_id))')
         db.execute('CREATE TABLE IF NOT EXISTS deleted_accounts (id TEXT PRIMARY KEY, completed INTEGER NOT NULL)')
         db.execute('''CREATE TABLE IF NOT EXISTS catalog_suggestions (
@@ -121,16 +132,46 @@ def play_subscriptions_enabled():
 def subscription_access(db, user, now):
     eligible = []
     for row in db.play_subscriptions(user):
-        cutoff = min(parse_play_time(row['expiry']),
-                     parse_play_time(row['checked_at']) + PLAY_VERIFICATION_LIFETIME)
+        expiry = parse_play_time(row['expiry'])
+        cutoff = min(expiry, parse_play_time(row['checked_at']) + PLAY_VERIFICATION_LIFETIME)
         if row['active'] and cutoff > now:
-            eligible.append((cutoff, row['plan']))
-    return max(eligible, default=(None, None))
+            eligible.append((cutoff, row['plan'], expiry))
+    return max(eligible, default=(None, None, None))
+
+
+APPLE_VERIFICATION_LIFETIME = timedelta(minutes=15)
+APPLE_RECHECK = timedelta(minutes=5)
+
+
+def apple_subscription_access(db, user, now):
+    eligible = []
+    for row in db.apple_subscriptions(user):
+        if (row['environment'] == 'Sandbox' and
+                os.getenv('APPLE_SUBSCRIPTIONS_ALLOW_SANDBOX') != 'true'):
+            continue
+        owner = db.get('apple_subscription_owners', row['original_transaction_id'])
+        if not owner or owner['user_id'] != user:
+            continue
+        expiry = parse_play_time(row['expiry'])
+        cutoff = min(expiry, parse_play_time(row['checked_at']) + APPLE_VERIFICATION_LIFETIME)
+        if row['active'] and cutoff > now:
+            eligible.append((cutoff, row['plan'], expiry))
+    return max(eligible, default=(None, None, None))
+
+
+def current_subscription_access(db, user, now):
+    play = subscription_access(db, user, now)
+    apple = apple_subscription_access(db, user, now)
+    if apple[0] is not None and (play[0] is None or apple[0] > play[0]):
+        return apple[0], apple[1], 'apple', apple[2]
+    if play[0] is not None:
+        return play[0], play[1], 'play', play[2]
+    return None, None, None, None
 
 
 def is_premium(db, user):
     return db.get('premium_users', user) is not None or bool(
-        subscription_access(db, user, datetime.now(timezone.utc))[0])
+        current_subscription_access(db, user, datetime.now(timezone.utc))[0])
 
 
 def recover_orphaned_reservations():
@@ -409,20 +450,25 @@ def entry(row):
 
 def account(user):
     refresh_play_subscriptions(user)
+    refresh_apple_subscriptions(user)
     now = datetime.now(timezone.utc)
     recover_user_reservations(user, now)
 
     def snapshot(db):
         balance = require_account(db, user)['credits']
-        access = subscription_access(db, user, now)
+        access = current_subscription_access(db, user, now)
         premium = access[0] is not None or db.get('premium_users', user) is not None
         return balance, premium, db.history(user), access
 
-    balance, premium, rows, (valid_until, plan) = atomic(snapshot)
+    balance, premium, rows, (access_cutoff, plan, source, valid_until) = atomic(snapshot)
     return {'credits': balance, 'premium': premium, 'history': [entry(r) for r in rows], 'playAccountId': play_account_id(user),
             'playSubscriptionAvailable': play_subscriptions_enabled() and user.startswith((FIREBASE_PREFIX, GUEST_ANDROID_PREFIX)),
+            'appleSubscriptionAvailable': apple_subscriptions.enabled() and user.startswith((FIREBASE_PREFIX, GUEST_IOS_PREFIX)),
+            'appleAppAccountToken': apple_subscriptions.app_account_token(user),
             'subscriptionActive': valid_until is not None, 'subscriptionPlan': plan,
-            'subscriptionValidUntil': valid_until.isoformat() if valid_until else None,
+            'subscriptionSource': source,
+            'subscriptionAccessCutoff': access_cutoff.isoformat() if access_cutoff else None,
+            'subscriptionValidUntil': (access_cutoff if source == 'play' else valid_until).isoformat() if valid_until else None,
             'creditProductId': os.getenv('PLAY_CREDIT_SKU') if not premium and os.getenv('GOOGLE_APPLICATION_CREDENTIALS') else None}
 
 
@@ -1675,6 +1721,117 @@ def refresh_play_subscriptions(user):
             continue
 
 
+def _save_apple_subscription(
+    user, status, *, allow_transfer=False, existing_owner_refresh=False
+):
+    status = dict(status)
+    app_account_token_matches = status.pop('app_account_token_matches', False)
+    original_transaction_id = status['original_transaction_id']
+
+    def save(db):
+        require_account(db, user)
+        owner = db.get('apple_subscription_owners', original_transaction_id)
+        if not app_account_token_matches and owner is None:
+            raise ApiError(403, 'purchase_account_mismatch')
+        if owner and owner['user_id'] != user:
+            transfer = (
+                allow_transfer
+                and not app_account_token_matches
+                and status['active'] == 1
+                and owner['user_id'].startswith(GUEST_IOS_PREFIX)
+            )
+            if not transfer:
+                raise ApiError(403, 'purchase_account_mismatch')
+        elif owner and not app_account_token_matches:
+            # A mismatched token cannot reclaim the same account unless this is
+            # an explicit active guest restore, or an update to that same
+            # owner's transaction fetched directly from Apple's status API.
+            guest_restore = (
+                allow_transfer
+                and status['active'] == 1
+                and owner['user_id'].startswith(GUEST_IOS_PREFIX)
+            )
+            if not guest_restore and not existing_owner_refresh:
+                raise ApiError(403, 'purchase_account_mismatch')
+        if owner and owner['user_id'] != user:
+            db.delete('apple_subscriptions', owner['user_id'], original_transaction_id)
+        db.put('apple_subscription_owners', {
+            'original_transaction_id': original_transaction_id,
+            'user_id': user,
+        })
+        db.put('apple_subscriptions', {
+            'user_id': user,
+            **status,
+        })
+
+    atomic(save)
+
+
+def refresh_apple_subscriptions(user):
+    if not apple_subscriptions.enabled() or not user.startswith((FIREBASE_PREFIX, GUEST_IOS_PREFIX)):
+        return
+    now = datetime.now(timezone.utc)
+    rows = atomic(lambda db: db.apple_subscriptions(user))
+    for row in rows:
+        if (row['environment'] == 'Sandbox' and
+                os.getenv('APPLE_SUBSCRIPTIONS_ALLOW_SANDBOX') != 'true'):
+            continue
+        owner = atomic(lambda db: db.get('apple_subscription_owners', row['original_transaction_id']))
+        if not owner or owner['user_id'] != user:
+            continue
+        if now - parse_play_time(row['checked_at']) < APPLE_RECHECK:
+            continue
+        try:
+            status = apple_subscriptions.refresh_status(
+                row['original_transaction_id'], row['environment']
+            )
+            if status is None:
+                status = {
+                    **row,
+                    'active': 0,
+                    'checked_at': now.isoformat(),
+                }
+            _save_apple_subscription(user, status, existing_owner_refresh=True)
+        except Exception:
+            # Transient API failure cannot extend the prior verification window.
+            continue
+
+
+def redeem_apple_subscription(user, data):
+    if not apple_subscriptions.enabled():
+        raise ApiError(503, 'payments_not_configured')
+    if not user.startswith((FIREBASE_PREFIX, GUEST_IOS_PREFIX)):
+        raise ApiError(403, 'purchase_account_mismatch')
+    signed_transaction = data.get('signedTransaction')
+    if not isinstance(signed_transaction, str):
+        raise ApiError(400, 'invalid_purchase')
+    if 'restore' in data and not isinstance(data['restore'], bool):
+        raise ApiError(400, 'invalid_purchase')
+    try:
+        restore = data.get('restore') is True
+        allow_transfer = restore and user.startswith(GUEST_IOS_PREFIX)
+        status = apple_subscriptions.verify_purchase(
+            signed_transaction,
+            apple_subscriptions.app_account_token(user),
+            allow_restore_transfer=allow_transfer,
+        )
+        _save_apple_subscription(user, status, allow_transfer=allow_transfer)
+    except ApiError:
+        raise
+    except ValueError as error:
+        code = str(error)
+        if code == 'purchase_account_mismatch':
+            raise ApiError(403, code) from None
+        if code in ('invalid_purchase', 'invalid_signed_transaction'):
+            raise ApiError(400, code) from None
+        if code == 'apple_configuration_invalid':
+            raise ApiError(503, code) from None
+        raise ApiError(502, 'payment_verification_failed') from None
+    except Exception:
+        raise ApiError(502, 'payment_verification_failed') from None
+    return account(user)
+
+
 def redeem_play_subscription(user, data):
     if not play_subscriptions_enabled():
         raise ApiError(503, 'payments_not_configured')
@@ -1799,16 +1956,26 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == 'GET' and self.path == '/account':
                 self.reply(200, account(user))
                 return
-            if self.command != 'POST' or self.path not in ('/analyze', '/identify', '/credits/redeem', '/subscriptions/play/redeem'):
+            if self.command != 'POST' or self.path not in (
+                    '/analyze', '/identify', '/credits/redeem',
+                    '/subscriptions/play/redeem', '/subscriptions/apple/redeem'):
                 raise ApiError(404, 'not_found')
-            body_limit = {'/credits/redeem': 4096, '/subscriptions/play/redeem': 4096, '/identify': 8_100_000}.get(self.path, MAX_BODY)
+            body_limit = {
+                '/credits/redeem': 4096,
+                '/subscriptions/play/redeem': 4096,
+                '/subscriptions/apple/redeem': 24_000,
+                '/identify': 8_100_000,
+            }.get(self.path, MAX_BODY)
             data = self.request_json(body_limit)
             if self.path == '/credits/redeem':
                 result = redeem(user, data)
             elif self.path == '/subscriptions/play/redeem':
                 result = redeem_play_subscription(user, data)
+            elif self.path == '/subscriptions/apple/redeem':
+                result = redeem_apple_subscription(user, data)
             elif self.path == '/identify':
                 refresh_play_subscriptions(user)
+                refresh_apple_subscriptions(user)
                 country_header = os.getenv('BANKNOTE_COUNTRY_HEADER')
                 if country_header:
                     region = self.headers.get(country_header, '').strip().upper()
@@ -1817,6 +1984,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = identify(user, data, self.server.notes)
             else:
                 refresh_play_subscriptions(user)
+                refresh_apple_subscriptions(user)
                 result = analyze(user, self.headers.get('Idempotency-Key', ''), data, self.server.notes)
             self.reply(200, result)
         except ApiError as error:

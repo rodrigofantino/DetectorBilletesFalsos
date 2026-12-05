@@ -13,12 +13,14 @@ PRIMARY_KEYS = {
     'identifications': ('user_id', 'id'),
     'premium_users': ('user_id',),
     'play_subscriptions': ('user_id', 'token_hash'),
+    'apple_subscriptions': ('user_id', 'original_transaction_id'),
+    'apple_subscription_owners': ('original_transaction_id',),
     'premium_reservations': ('user_id', 'report_id'),
     'catalog_suggestions': ('id',),
     'deleted_accounts': ('id',),
 }
 
-USER_COLLECTIONS = ('reports', 'identification_usage', 'identifications', 'premium_reservations', 'play_subscriptions')
+USER_COLLECTIONS = ('reports', 'identification_usage', 'identifications', 'premium_reservations', 'play_subscriptions', 'apple_subscriptions')
 
 
 @contextmanager
@@ -46,6 +48,7 @@ class SqliteStore:
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_ad_entitlements'"
             ).fetchone():
                 connection.execute('DELETE FROM play_ad_entitlements WHERE user_id=?', (user,))
+            connection.execute('DELETE FROM apple_subscription_owners WHERE user_id=?', (user,))
             connection.execute('DELETE FROM users WHERE id=?', (user,))
 
 
@@ -92,6 +95,12 @@ class SqliteSession:
         )
         return [dict(row) for row in rows]
 
+    def apple_subscriptions(self, user):
+        rows = self.connection.execute(
+            'SELECT * FROM apple_subscriptions WHERE user_id=?', (user,),
+        )
+        return [dict(row) for row in rows]
+
     def expired(self, table, user, cutoff):
         return ()  # SQLite recovers reservations under the single serving process at startup.
 
@@ -126,8 +135,11 @@ class FirestoreStore:
 
         user_ref = self.root.collection('users').document(document_id(user))
         purchases = self.root.collection('purchases').where(filter=FieldFilter('user_id', '==', user))
+        apple_owners = self.root.collection('apple_subscription_owners').where(
+            filter=FieldFilter('user_id', '==', user)
+        )
         # Account writes are blocked by the deletion marker before this starts.
-        for query in [*(user_ref.collection(table) for table in USER_COLLECTIONS), purchases]:
+        for query in [*(user_ref.collection(table) for table in USER_COLLECTIONS), purchases, apple_owners]:
             while documents := query.limit(200).get():
                 batch = self.client.batch()
                 for document in documents:
@@ -165,6 +177,10 @@ class FirestoreSession:
     def play_subscriptions(self, user):
         rows = self.collection('play_subscriptions', user).stream(transaction=self.transaction)
         return [row for item in rows if not (row := item.to_dict()).get('superseded')]
+
+    def apple_subscriptions(self, user):
+        rows = self.collection('apple_subscriptions', user).stream(transaction=self.transaction)
+        return [item.to_dict() for item in rows]
 
     def user_for_token(self, token):
         row = self.read(self.reference('tokens', token))

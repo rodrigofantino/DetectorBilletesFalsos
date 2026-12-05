@@ -1,14 +1,10 @@
-import 'package:flutter/material.dart';
-
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/app_model.dart';
-import '../services/guest_session.dart';
 import '../services/platform_services.dart';
-import '../services/ai_account.dart';
-import 'ai_review.dart';
 import 'onboarding.dart';
 import 'screens.dart';
 
@@ -21,16 +17,10 @@ abstract final class FeatureIcons {
 }
 
 class BanknoteApp extends StatelessWidget {
-  const BanknoteApp({
-    super.key,
-    required this.model,
-    required this.services,
-    this.restoreAccountSession = AiAccount.hasSession,
-  });
+  const BanknoteApp({super.key, required this.model, required this.services});
 
   final AppModel model;
   final PlatformServices services;
-  final Future<bool> Function() restoreAccountSession;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -54,9 +44,7 @@ class BanknoteApp extends StatelessWidget {
               : TextDirection.ltr,
           child: child!,
         ),
-        home: GuestSession.enabled
-            ? const _GuestWelcome()
-            : _AccountWelcome(restoreAccountSession: restoreAccountSession),
+        home: const _GuestWelcome(),
       ),
     ),
   );
@@ -95,71 +83,6 @@ class _GuestWelcomeState extends State<_GuestWelcome> {
         unawaited(prefs.setBool(_seenKey, true));
         setState(() => _completed = true);
       },
-    );
-  }
-}
-
-class _AccountWelcome extends StatefulWidget {
-  const _AccountWelcome({required this.restoreAccountSession});
-
-  final Future<bool> Function() restoreAccountSession;
-
-  @override
-  State<_AccountWelcome> createState() => _AccountWelcomeState();
-}
-
-class _AccountWelcomeState extends State<_AccountWelcome> {
-  static const _sessionRestoreTimeout = Duration(seconds: 8);
-  bool? _showHome;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_restoreSession());
-  }
-
-  Future<void> _restoreSession() async {
-    bool signedIn;
-    try {
-      signedIn = await widget.restoreAccountSession().timeout(
-        _sessionRestoreTimeout,
-      );
-    } catch (_) {
-      signedIn = false;
-    }
-    if (mounted) setState(() => _showHome = signedIn);
-  }
-
-  void _finish() {
-    if (!mounted) return;
-    setState(() => _showHome = true);
-  }
-
-  Future<void> _openSignIn() async {
-    final finished = await openScreen<bool>(
-      context,
-      Builder(
-        builder: (routeContext) => AiReviewScreen(
-          onboardingDone: () {
-            if (ModalRoute.of(routeContext)?.isCurrent == true) {
-              Navigator.of(routeContext).pop(true);
-            }
-          },
-        ),
-      ),
-    );
-    if (finished == true) _finish();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_showHome == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    if (_showHome == true) return const HomeScreen();
-    return OnboardingScreen(
-      onDone: _finish,
-      onSignIn: AiAccount.endpoint.isEmpty ? null : _openSignIn,
     );
   }
 }

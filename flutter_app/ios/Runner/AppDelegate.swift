@@ -36,12 +36,27 @@ import UIKit
         return
       }
       device.generateToken { token, error in
-        DispatchQueue.main.async {
-          guard error == nil, let token, !token.isEmpty else {
+        guard error == nil, let token, !token.isEmpty else {
+          DispatchQueue.main.async {
             result(FlutterError(code: "guest_device_proof_failed", message: nil, details: nil))
-            return
           }
-          result(["platform": "ios", "deviceToken": token.base64EncodedString()])
+          return
+        }
+        // DeviceCheck tokens are single-use. Querying and updating the trial
+        // bit each require a separately generated token.
+        device.generateToken { updateToken, updateError in
+          DispatchQueue.main.async {
+            guard updateError == nil, let updateToken, !updateToken.isEmpty,
+                  updateToken != token else {
+              result(FlutterError(code: "guest_device_proof_failed", message: nil, details: nil))
+              return
+            }
+            result([
+              "platform": "ios",
+              "deviceToken": token.base64EncodedString(),
+              "updateDeviceToken": updateToken.base64EncodedString(),
+            ])
+          }
         }
       }
     #endif

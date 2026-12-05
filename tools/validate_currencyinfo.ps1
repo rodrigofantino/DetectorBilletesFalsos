@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$expectedRecordCount = 334
-$expectedLegacyHash = "38a609d5514c612a4dedcfd822207ef395ca3e2c5bc915cbc19c6f776eb35b62"
+$expectedRecordCount = 347
+$expectedLegacyHash = "14d08bd992d4ed9c666fef9aa2c4aa7207c0f3a7dd5f390fdd9a51cd6f56b311"
 $supportedLocales = @("en", "es", "pt", "zh", "he", "id", "ur", "fil", "fa", "ms", "de", "ar", "fr", "tr", "hi", "bn", "ro", "nl", "ru", "sw", "th", "el", "hu", "sr", "uk", "bg", "it", "pl", "vi", "hr", "si", "my", "sv", "ps", "cs", "ko", "no", "uz", "sq", "bs", "be", "fi", "ht", "ja", "km", "lt", "lv", "sk", "ta", "te", "mr", "pa", "gu", "kn", "ml", "ne", "az", "kk", "da", "sl", "mn", "zh_hant")
 $allowedMethods = @("touch", "backlight", "tilt", "visual", "uv")
 $allowedSides = @("front", "back", "both")
@@ -116,7 +116,7 @@ function Test-ResourcePath {
 	param(
 		[string]$ResourcePath,
 		[string]$Context,
-		[string]$GodotRoot
+		[string]$AssetRoot
 	)
 
 	if (-not $ResourcePath.StartsWith("res://")) {
@@ -124,14 +124,15 @@ function Test-ResourcePath {
 		return
 	}
 	$relativePath = $ResourcePath.Substring(6).Replace("/", [System.IO.Path]::DirectorySeparatorChar)
-	$localPath = Join-Path $GodotRoot $relativePath
+	$localPath = Join-Path $AssetRoot $relativePath
 	if (-not (Test-Path -LiteralPath $localPath -PathType Leaf)) {
 		Add-ValidationError "$Context does not exist: $ResourcePath"
 	}
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
-$godotRoot = Join-Path $repoRoot "godot"
+$flutterRoot = Join-Path $repoRoot "flutter_app"
+$flutterCatalogPath = Join-Path $flutterRoot "assets/data/currencyinfo.json"
 $resolvedPath = if ([System.IO.Path]::IsPathRooted($CatalogPath)) {
 	$CatalogPath
 } else {
@@ -141,6 +142,12 @@ $resolvedPath = if ([System.IO.Path]::IsPathRooted($CatalogPath)) {
 if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
 	Write-Error "Currency catalog not found: $resolvedPath"
 	exit 1
+}
+
+$assetRoot = if ((Resolve-Path -LiteralPath $resolvedPath).ProviderPath -eq $flutterCatalogPath) {
+	$flutterRoot
+} else {
+	Join-Path $repoRoot "godot"
 }
 
 try {
@@ -176,7 +183,11 @@ if ($entries.Count -gt 0) {
 $seenIds = @{}
 foreach ($entry in $entries) {
 	$identity = "{0}|{1}|{2}" -f $entry.country, $entry.currency, $entry.denomination
-	$expectedId = Get-ExpectedNoteId $entry
+	$baseId = Get-ExpectedNoteId $entry
+	$noteId = if (Has-Property $entry "note_id") { $entry.note_id } else { $null }
+	$variantPattern = "\A" + [regex]::Escape($baseId) + "_[a-z0-9]+(?:_[a-z0-9]+)*\z"
+	$isVariant = $noteId -is [string] -and $noteId -cmatch $variantPattern
+	$expectedId = if ($isVariant) { $noteId } else { $baseId }
 
 	foreach ($field in @("country", "currency", "denomination", "image_path", "summary_text", "watermark_text", "source", "source_url")) {
 		if (-not (Has-Property $entry $field) -or -not (Is-NonEmptyString $entry.$field)) {
@@ -187,22 +198,31 @@ foreach ($entry in $entries) {
 		Add-ValidationError "$identity must retain at least one security feature."
 	}
 
-	if (-not (Has-Property $entry "note_id") -or $entry.note_id -ne $expectedId) {
-		Add-ValidationError "$identity must use deterministic note_id '$expectedId'."
-	} elseif ($seenIds.ContainsKey($entry.note_id)) {
-		Add-ValidationError "Duplicate note_id '$($entry.note_id)'."
+	if ($noteId -isnot [string] -or ($noteId -cne $baseId -and -not $isVariant)) {
+		Add-ValidationError "$identity must use note_id '$baseId' or append an underscore and a lowercase alphanumeric variant slug."
+	} elseif ($seenIds.ContainsKey($noteId)) {
+		Add-ValidationError "Duplicate note_id '$noteId'."
 	} else {
-		$seenIds[$entry.note_id] = $true
+		$seenIds[$noteId] = $true
 	}
 
 	if (-not (Has-Property $entry "series") -or $entry.series -isnot [string]) {
 		Add-ValidationError "$expectedId must contain a string series field."
+	} elseif ($isVariant -and [string]::IsNullOrWhiteSpace($entry.series)) {
+		Add-ValidationError "$expectedId requires a curated series for a variant note_id."
 	} elseif ($Mode -eq "release" -and [string]::IsNullOrWhiteSpace($entry.series)) {
 		Add-ValidationError "$expectedId requires a curated series in release mode."
 	}
 
+	if (Has-Property $entry "issue_year") {
+		$issueYear = $entry.issue_year
+		if (($issueYear -isnot [int] -and $issueYear -isnot [long]) -or $issueYear -lt 1000 -or $issueYear -gt 9999) {
+			Add-ValidationError "$expectedId issue_year must be a four-digit integer."
+		}
+	}
+
 	if (Has-Property $entry "image_path") {
-		Test-ResourcePath ([string]$entry.image_path) "$expectedId image_path" $godotRoot
+		Test-ResourcePath ([string]$entry.image_path) "$expectedId image_path" $assetRoot
 	}
 	$uri = $null
 	if (Has-Property $entry "source_url") {
@@ -243,7 +263,7 @@ foreach ($entry in $entries) {
 		if (-not (Has-Property $recognition "front_reference") -or $recognition.front_reference -ne $entry.image_path) {
 			Add-ValidationError "$expectedId front_reference must match image_path during compatibility migration."
 		} else {
-			Test-ResourcePath ([string]$recognition.front_reference) "$expectedId front_reference" $godotRoot
+			Test-ResourcePath ([string]$recognition.front_reference) "$expectedId front_reference" $assetRoot
 		}
 		$denominationTokens = @()
 		if (Has-Property $recognition "denomination_tokens") {
@@ -324,7 +344,7 @@ foreach ($entry in $entries) {
 			}
 		}
 		if (Has-Property $step "reference_image") {
-			Test-ResourcePath ([string]$step.reference_image) "$stepContext reference_image" $godotRoot
+			Test-ResourcePath ([string]$step.reference_image) "$stepContext reference_image" $assetRoot
 		}
 		if (Has-Property $step "region") {
 			$region = $step.region

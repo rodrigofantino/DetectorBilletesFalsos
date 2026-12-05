@@ -14,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'ai_account.dart';
+import 'apple_ai_subscription.dart';
+import 'banner_cache.dart';
 import 'guest_session.dart';
 import 'play_ai_subscription.dart';
 
@@ -42,12 +44,24 @@ class PlatformServices extends ChangeNotifier {
       'https://play.google.com/store/apps/details?id=$packageId';
   static const bannerUnits = <String, String>{
     'main_menu': 'ca-app-pub-4703386652643425/9145624203',
+    'ai_review': 'ca-app-pub-4703386652643425/1828795717',
     'review_result': 'ca-app-pub-4703386652643425/6959388457',
     'guided_review': 'ca-app-pub-4703386652643425/6959388457',
+    'manual_selection': 'ca-app-pub-4703386652643425/6959388457',
     'tool': 'ca-app-pub-4703386652643425/2253751481',
     'currency_info': 'ca-app-pub-4703386652643425/9226353946',
   };
   static const interstitialUnit = 'ca-app-pub-4703386652643425/5255319345';
+  static const iosBannerUnits = <String, String>{
+    'main_menu': 'ca-app-pub-4703386652643425/7094608414',
+    'ai_review': 'ca-app-pub-4703386652643425/9012205648',
+    'guided_review': 'ca-app-pub-4703386652643425/8344110900',
+    'review_result': 'ca-app-pub-4703386652643425/8344110900',
+    'tool': 'ca-app-pub-4703386652643425/3965707185',
+    'currency_info': 'ca-app-pub-4703386652643425/1339543841',
+    'manual_selection': 'ca-app-pub-4703386652643425/1339543841',
+  };
+  static const iosInterstitialUnit = 'ca-app-pub-4703386652643425/5264532326';
   static const allowedEvents = <String, Set<String>>{
     'screen_view': {'screen_name'},
     'review_started': {'path'},
@@ -81,10 +95,13 @@ class PlatformServices extends ChangeNotifier {
   };
 
   final SharedPreferences prefs;
+  final bannerCache = BannerCache();
   final Stream<String?> Function() _subscriptionUserIds;
   final Future<Map<String, dynamic>> Function(String) _fetchAccount;
   bool _legacyAdsRemoved = false;
   DateTime? _subscriptionAdsUntil;
+  String? _activeSubscriptionPlan;
+  DateTime? _activeSubscriptionValidUntil;
   String? _subscriptionUserId;
   StreamSubscription<String?>? _subscriptionSessions;
   AppLifecycleListener? _subscriptionLifecycle;
@@ -100,7 +117,9 @@ class PlatformServices extends ChangeNotifier {
   String? messageKey;
   int messageSequence = 0;
   Future<PurchaseRestoreResult>? _purchaseRestore;
+  Completer<PurchaseRestoreResult>? _appleRestoreCompletion;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
+  final Set<String> _redeemingAppleTransactions = {};
   InterstitialAd? _interstitial;
   FirebaseAnalytics? _analytics;
   bool _disposed = false;
@@ -110,13 +129,18 @@ class PlatformServices extends ChangeNotifier {
 
   bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get supportsAds => isAndroid || isIOS;
 
   bool get hasPurchaseStore =>
       isAndroid || (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
+  String? get activeSubscriptionPlan => _activeSubscriptionPlan;
+  DateTime? get activeSubscriptionValidUntil => _activeSubscriptionValidUntil;
+
   bool get restoringPurchases => _purchaseRestore != null;
 
-  /// Applies the current Play benefit from an authenticated account response.
+  /// Applies the current verified store subscription from an account response.
   void updateSubscriptionAds(
     Map<String, dynamic> account, {
     required String userId,
@@ -127,18 +151,42 @@ class PlatformServices extends ChangeNotifier {
     final expiry = account['subscriptionActive'] == true && validUntil is String
         ? DateTime.tryParse(validUntil)
         : null;
+    final rawCutoff = account['subscriptionAccessCutoff'];
+    final accessCutoff = rawCutoff is String
+        ? DateTime.tryParse(rawCutoff)
+        : expiry;
     final now = DateTime.now();
-    _subscriptionAdsExpiry?.cancel();
-    _subscriptionAdsUntil = expiry != null && expiry.isAfter(now)
+    final plan = account['subscriptionPlan'];
+    final validPlan = plan == 'month' || plan == 'year';
+    final verifiedExpiry =
+        expiry != null &&
+            expiry.isAfter(now) &&
+            accessCutoff != null &&
+            accessCutoff.isAfter(now) &&
+            validPlan
         ? expiry
+        : null;
+    _activeSubscriptionPlan = verifiedExpiry == null ? null : plan as String;
+    _activeSubscriptionValidUntil = verifiedExpiry;
+    _subscriptionAdsExpiry?.cancel();
+    final entitlementCutoff = expiry != null && accessCutoff != null
+        ? (expiry.isBefore(accessCutoff) ? expiry : accessCutoff)
+        : null;
+    _subscriptionAdsUntil =
+        entitlementCutoff != null && entitlementCutoff.isAfter(now)
+        ? entitlementCutoff
         : null;
     if (_subscriptionAdsUntil case final until?) {
       _subscriptionAdsExpiry = Timer(until.difference(now), () {
         _subscriptionAdsUntil = null;
+        _activeSubscriptionPlan = null;
+        _activeSubscriptionValidUntil = null;
         _applyAdsEntitlement();
+        _notify();
       });
     }
     _applyAdsEntitlement();
+    _notify();
   }
 
   @visibleForTesting
@@ -155,7 +203,10 @@ class PlatformServices extends ChangeNotifier {
       _subscriptionRefresh = null;
       _subscriptionAdsExpiry?.cancel();
       _subscriptionAdsUntil = null;
+      _activeSubscriptionPlan = null;
+      _activeSubscriptionValidUntil = null;
       _applyAdsEntitlement();
+      _notify();
       _scheduleSubscriptionRefresh();
       unawaited(_refreshSubscriptionAds().whenComplete(completeInitial));
     }
@@ -224,24 +275,32 @@ class PlatformServices extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
-    if (!isAndroid || _initializing) return;
+    if (!hasPurchaseStore || _initializing) return;
     _initializing = true;
     // Listen before querying the store so pending transactions are never lost.
     _purchaseSubscription = InAppPurchase.instance.purchaseStream.listen(
       (items) => unawaited(_handlePurchases(items)),
       onError: (Object error) => _message('purchase_unavailable'),
     );
-    await Future.wait([
-      _initializeBilling(),
-      _initializeAds(),
-      _initializeAnalytics(),
-    ]);
+    final initializers = <Future<void>>[_initializeBilling(), _initializeAds()];
+    if (isAndroid) {
+      initializers.add(_initializeAnalytics());
+    }
+    await Future.wait(initializers);
     _notify();
+  }
+
+  Future<void> _initializeSubscriptionMonitoring() async {
+    await startSubscriptionAdsMonitoring().timeout(
+      const Duration(seconds: 8),
+      onTimeout: () {},
+    );
   }
 
   Future<void> _initializeBilling() async {
     try {
       if (!await InAppPurchase.instance.isAvailable()) return;
+      if (isIOS) return;
       if (await restorePurchases(userInitiated: false) ==
           PurchaseRestoreResult.unavailable) {
         _message('purchase_unavailable');
@@ -273,13 +332,28 @@ class PlatformServices extends ChangeNotifier {
     if (!hasPurchaseStore) return PurchaseRestoreResult.unavailable;
     try {
       final store = InAppPurchase.instance;
-      if (!isAndroid) {
+      if (isIOS) {
         if (!await store.isAvailable()) {
           return PurchaseRestoreResult.unavailable;
         }
-        await store.restorePurchases();
-        // There is no App Store SKU in this build to verify or grant.
-        return PurchaseRestoreResult.noAppStoreProducts;
+        final completion = Completer<PurchaseRestoreResult>();
+        _appleRestoreCompletion = completion;
+        try {
+          await store.restorePurchases();
+          await _refreshSubscriptionAds();
+          if (_activeSubscriptionPlan != null &&
+              _activeSubscriptionValidUntil != null) {
+            return PurchaseRestoreResult.restored;
+          }
+          return await completion.future.timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => PurchaseRestoreResult.none,
+          );
+        } finally {
+          if (identical(_appleRestoreCompletion, completion)) {
+            _appleRestoreCompletion = null;
+          }
+        }
       }
       final addition = store
           .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
@@ -297,7 +371,7 @@ class PlatformServices extends ChangeNotifier {
       await _handlePurchases(response.pastPurchases, announceRestore: false);
       try {
         final subscriptionRestored =
-            (!GuestSession.enabled || userInitiated) &&
+            userInitiated &&
             await _restorePlaySubscription(response.pastPurchases);
         return owned || subscriptionRestored
             ? PurchaseRestoreResult.restored
@@ -322,20 +396,11 @@ class PlatformServices extends ChangeNotifier {
               purchase.status == PurchaseStatus.restored),
     );
     if (subscriptions.isEmpty || AiAccount.endpoint.isEmpty) return false;
-    final userId = GuestSession.enabled
-        ? (await GuestSession.connect()).userId
-        : (await AiAccount.auth).currentUser?.uid;
-    if (userId == null) return false;
+    final userId = (await GuestSession.connect()).userId;
     final account = await AiAccount.fetchAccount(userId);
     if (account['playSubscriptionAvailable'] != true) return false;
-    final matching = subscriptions.where(
-      (purchase) =>
-          GuestSession.enabled ||
-          purchase.billingClientPurchase.obfuscatedAccountId ==
-              account['playAccountId'],
-    );
     var restored = false;
-    for (final purchase in matching) {
+    for (final purchase in subscriptions) {
       final result = await AiAccount.redeemPlaySubscription(
         userId,
         purchase.verificationData.serverVerificationData,
@@ -351,6 +416,11 @@ class PlatformServices extends ChangeNotifier {
     bool announceRestore = true,
   }) async {
     for (final purchase in purchases) {
+      if (isIOS && appleAiSubscriptionProducts.contains(purchase.productID)) {
+        await _handleAppleSubscription(purchase);
+        continue;
+      }
+      if (!isAndroid) continue;
       if (purchase.productID != productId) continue;
       switch (purchase.status) {
         case PurchaseStatus.pending:
@@ -379,6 +449,76 @@ class PlatformServices extends ChangeNotifier {
     }
   }
 
+  Future<void> _handleAppleSubscription(PurchaseDetails purchase) async {
+    if (purchase.status == PurchaseStatus.pending) return;
+    if (purchase.status == PurchaseStatus.error ||
+        purchase.status == PurchaseStatus.canceled) {
+      final completion = _appleRestoreCompletion;
+      if (completion != null && !completion.isCompleted) {
+        completion.complete(PurchaseRestoreResult.unavailable);
+      }
+      if (purchase.pendingCompletePurchase) {
+        try {
+          await InAppPurchase.instance.completePurchase(purchase);
+        } catch (_) {
+          // StoreKit will redeliver the unfinished transaction.
+        }
+      }
+      if (purchase.status == PurchaseStatus.error) _message('purchase_failed');
+      return;
+    }
+    if (purchase.status != PurchaseStatus.purchased &&
+        purchase.status != PurchaseStatus.restored) {
+      return;
+    }
+
+    final signedTransaction = purchase.verificationData.serverVerificationData;
+    final transactionId = purchase.purchaseID ?? signedTransaction;
+    if (signedTransaction.isEmpty ||
+        AiAccount.endpoint.isEmpty ||
+        !_redeemingAppleTransactions.add(transactionId)) {
+      return;
+    }
+    try {
+      final userId = (await GuestSession.connect()).userId;
+      final account = await AiAccount.fetchAccount(userId);
+      if (account['appleSubscriptionAvailable'] != true) {
+        throw const FormatException('payments_not_configured');
+      }
+      final result = await AiAccount.redeemAppleSubscription(
+        userId,
+        signedTransaction,
+        restore: purchase.status == PurchaseStatus.restored,
+      );
+      updateSubscriptionAds(result, userId: userId);
+      final active =
+          result['subscriptionActive'] == true &&
+          result['subscriptionValidUntil'] is String &&
+          DateTime.tryParse(result['subscriptionValidUntil'] as String)
+                  ?.isAfter(DateTime.now()) ==
+              true &&
+          appleAiPlanFor(purchase.productID) != null;
+      final completion = _appleRestoreCompletion;
+      if (purchase.status == PurchaseStatus.restored &&
+          active &&
+          completion != null &&
+          !completion.isCompleted) {
+        completion.complete(PurchaseRestoreResult.restored);
+      }
+      if (purchase.pendingCompletePurchase) {
+        await InAppPurchase.instance.completePurchase(purchase);
+      }
+    } catch (_) {
+      final completion = _appleRestoreCompletion;
+      if (completion != null && !completion.isCompleted) {
+        completion.complete(PurchaseRestoreResult.unavailable);
+      }
+      _message('purchase_failed');
+    } finally {
+      _redeemingAppleTransactions.remove(transactionId);
+    }
+  }
+
   Future<void> _setAdsRemoved(bool value) async {
     _legacyAdsRemoved = value;
     _applyAdsEntitlement();
@@ -392,6 +532,7 @@ class PlatformServices extends ChangeNotifier {
     if (adsRemoved == removed) return;
     adsRemoved = removed;
     if (removed) {
+      bannerCache.clear();
       _interstitial?.dispose();
       _interstitial = null;
     } else if (adsInitialized) {
@@ -403,10 +544,7 @@ class PlatformServices extends ChangeNotifier {
   Future<void> _initializeAds() async {
     try {
       // Let an existing account suppress ads before the SDK requests one.
-      await startSubscriptionAdsMonitoring().timeout(
-        const Duration(seconds: 8),
-        onTimeout: () {},
-      );
+      await _initializeSubscriptionMonitoring();
       if (_disposed) return;
       await MobileAds.instance.initialize();
       if (_disposed) return;
@@ -421,12 +559,33 @@ class PlatformServices extends ChangeNotifier {
   static String bannerUnitFor(
     String placement, {
     bool production = kReleaseMode,
-  }) => production
-      ? bannerUnits[placement] ?? bannerUnits['main_menu']!
-      : 'ca-app-pub-3940256099942544/6300978111';
+  }) {
+    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    if (!production) {
+      return ios
+          ? 'ca-app-pub-3940256099942544/2934735716'
+          : 'ca-app-pub-3940256099942544/6300978111';
+    }
+    final units = ios ? iosBannerUnits : bannerUnits;
+    return units[placement] ?? units['main_menu']!;
+  }
+
+  bool supportsBannerPlacement(String placement) =>
+      supportsAds &&
+      (isIOS ? iosBannerUnits : bannerUnits).containsKey(placement);
+
+  static String interstitialUnitFor({bool production = kReleaseMode}) {
+    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    if (!production) {
+      return ios
+          ? 'ca-app-pub-3940256099942544/4411468910'
+          : 'ca-app-pub-3940256099942544/1033173712';
+    }
+    return ios ? iosInterstitialUnit : interstitialUnit;
+  }
 
   void _loadInterstitial() {
-    if (!isAndroid ||
+    if (!supportsAds ||
         !adsInitialized ||
         adsRemoved ||
         _interstitial != null ||
@@ -436,9 +595,7 @@ class PlatformServices extends ChangeNotifier {
     }
     _loadingInterstitial = true;
     InterstitialAd.load(
-      adUnitId: kReleaseMode
-          ? interstitialUnit
-          : 'ca-app-pub-3940256099942544/1033173712',
+      adUnitId: interstitialUnitFor(),
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
@@ -460,7 +617,9 @@ class PlatformServices extends ChangeNotifier {
   /// No ad is shown late if one was unavailable at that completion.
   Future<void> showReviewInterstitial() async {
     final ad = _interstitial;
-    if (!isAndroid || adsRemoved || ad == null || _showingInterstitial) return;
+    if (!supportsAds || adsRemoved || ad == null || _showingInterstitial) {
+      return;
+    }
     _interstitial = null;
     _showingInterstitial = true;
     final completion = Completer<void>();
@@ -567,20 +726,27 @@ class PlatformServices extends ChangeNotifier {
     if (encoded.isEmpty) return;
     try {
       final options = jsonDecode(encoded) as Map<String, dynamic>;
-      final required = ['api_key', 'application_id', 'project_id'];
-      if (required.any(
-        (key) =>
-            (options[key] ?? '').toString().isEmpty ||
-            options[key].toString().startsWith('replace-with-'),
-      )) {
-        return;
+      String requiredOption(String snakeCase, String camelCase) {
+        final value = [options[snakeCase], options[camelCase]]
+            .whereType<String>()
+            .map((item) => item.trim())
+            .firstWhere((item) => item.isNotEmpty, orElse: () => '');
+        if (value.isEmpty || value.startsWith('replace-with-')) {
+          throw const FormatException('firebase_options_incomplete');
+        }
+        return value;
       }
+
+      final apiKey = requiredOption('api_key', 'apiKey');
+      final appId = requiredOption('application_id', 'appId');
+      final projectId = requiredOption('project_id', 'projectId');
+      final senderId = requiredOption('gcm_sender_id', 'messagingSenderId');
       final app = await Firebase.initializeApp(
         options: FirebaseOptions(
-          apiKey: options['api_key'] as String,
-          appId: options['application_id'] as String,
-          projectId: options['project_id'] as String,
-          messagingSenderId: (options['gcm_sender_id'] ?? '').toString(),
+          apiKey: apiKey,
+          appId: appId,
+          projectId: projectId,
+          messagingSenderId: senderId,
         ),
       );
       _analytics = FirebaseAnalytics.instanceFor(app: app);
@@ -746,6 +912,7 @@ class PlatformServices extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    bannerCache.dispose();
     _purchaseSubscription?.cancel();
     _subscriptionSessions?.cancel();
     _subscriptionLifecycle?.dispose();

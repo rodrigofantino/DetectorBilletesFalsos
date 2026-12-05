@@ -2,7 +2,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
-const playAiSubscriptionProduct = 'fkebilldetector_ai';
+const playAiSubscriptionProduct = 'fakebilldetector_ai';
 
 enum PlayAiSubscriptionPlan {
   month('P1M'),
@@ -66,7 +66,30 @@ int? playAiYearlySavings(
   if (monthlyTotal <= 0 || yearlyTotal <= 0 || yearlyTotal >= monthlyTotal) {
     return null;
   }
-  final percent = (100 * (monthlyTotal - yearlyTotal) / monthlyTotal).round();
+  final percent = (100 * (monthlyTotal - yearlyTotal) / monthlyTotal).floor();
+  return percent > 0 ? percent : null;
+}
+
+int? aiSubscriptionYearlySavings(
+  Map<PlayAiSubscriptionPlan, ProductDetails> plans,
+) {
+  final month = plans[PlayAiSubscriptionPlan.month];
+  final year = plans[PlayAiSubscriptionPlan.year];
+  if (month == null || year == null || month.currencyCode != year.currencyCode) {
+    return null;
+  }
+  if (month is GooglePlayProductDetails && year is GooglePlayProductDetails) {
+    return playAiYearlySavings({
+      PlayAiSubscriptionPlan.month: month,
+      PlayAiSubscriptionPlan.year: year,
+    });
+  }
+  final monthlyTotal = month.rawPrice * 12;
+  final yearlyTotal = year.rawPrice;
+  if (monthlyTotal <= 0 || yearlyTotal <= 0 || yearlyTotal >= monthlyTotal) {
+    return null;
+  }
+  final percent = (100 * (monthlyTotal - yearlyTotal) / monthlyTotal).floor();
   return percent > 0 ? percent : null;
 }
 

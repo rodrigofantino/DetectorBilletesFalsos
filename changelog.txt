@@ -1,3 +1,12 @@
+V.2.128_Updated catalog, subscriptions, device verification and release preparation
+V.2.127_Updated banknote catalog, subscriptions, advertising and release preparation
+V.2.126_Prepared release with aligned Android version metadata
+V.2.124_Reused loaded banners across navigation and reduced ad loading delays while preserving layout
+V.2.123_Fixed Android subscription access and plan navigation and prepared a new release
+V.2.122_Fixed Android release configuration for AI analysis and subscription plans
+V.2.120_Fixed an Android release startup crash during WorkManager initialization
+V.2.119_Improved the AI subscription plan selector and purchase navigation
+V.2.118_Added Android banners to AI instructions and photo capture
 V.2.117_Added generic AI banknote reviews and catalog suggestions
 V.2.108_Sorted visible country lists and restored the rating prompt after two completed guided reviews
 V.2.107_Fixed Variant inference in touch scroll calculations

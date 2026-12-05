@@ -66,13 +66,15 @@ def android_identity(data):
 
 
 def apple_device_check(data, action, bits=None):
-    token = data.get('deviceToken')
+    token = data.get('updateDeviceToken' if action == 'update_two_bits' else 'deviceToken')
     key_file = os.getenv('APPLE_DEVICECHECK_KEY_FILE')
     key_id = os.getenv('APPLE_DEVICECHECK_KEY_ID')
     team_id = os.getenv('APPLE_DEVICECHECK_TEAM_ID')
     if not key_file or not key_id or not team_id or os.getenv('APPLE_GUEST_ENABLED') != 'true':
         raise GuestProofError('guest_unavailable')
     if not isinstance(token, str) or not 20 < len(token) <= 4096:
+        raise GuestProofError('invalid_device_proof')
+    if action == 'update_two_bits' and token == data.get('deviceToken'):
         raise GuestProofError('invalid_device_proof')
 
     import jwt

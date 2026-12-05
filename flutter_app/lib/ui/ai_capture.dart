@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_banner.dart';
 import 'app.dart';
 
 class AiCaptureScreen extends StatefulWidget {
@@ -157,6 +158,7 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
   @override
   Widget build(BuildContext context) {
     final current = camera;
+    final viewport = MediaQuery.sizeOf(context);
     final colors = Theme.of(context).colorScheme;
     final stage = switch (role) {
       'front' => AppScope.of(context).model.t('ai_copy_001'),
@@ -174,6 +176,12 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
         };
     return Scaffold(
       appBar: AppBar(title: Text(AppScope.of(context).model.t('ai_copy_005'))),
+      bottomNavigationBar:
+          !failed &&
+              viewport.height >= 480 &&
+              viewport.height > viewport.width
+          ? AppBanner.ai(services: AppScope.of(context).services)
+          : null,
       body: SafeArea(
         child: failed
             ? Center(
@@ -199,105 +207,109 @@ class _AiCaptureScreenState extends State<AiCaptureScreen>
               )
             : current == null || !current.value.isInitialized
             ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  Expanded(
-                    child: ClipRect(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox(
-                              width: current.value.previewSize!.height,
-                              height: current.value.previewSize!.width,
-                              child: CameraPreview(current),
+            : LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  children: [
+                    Expanded(
+                      child: ClipRect(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.cover,
+                              child: SizedBox(
+                                width: current.value.previewSize!.height,
+                                height: current.value.previewSize!.width,
+                                child: CameraPreview(current),
+                              ),
                             ),
-                          ),
-                          CustomPaint(
-                            painter: _GuidePainter(
-                              detail: detail,
-                              color: Colors.white,
+                            CustomPaint(
+                              painter: _GuidePainter(
+                                detail: detail,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                          if (!capturing)
-                            Center(
-                              child: ExcludeSemantics(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: .60),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 8,
+                            if (!capturing)
+                              Center(
+                                child: ExcludeSemantics(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: .60,
+                                      ),
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        CustomPaint(
-                                          painter: _PositionPainter(
-                                            detail: detail,
-                                            backlight: backlight,
-                                            color: Colors.white,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          CustomPaint(
+                                            painter: _PositionPainter(
+                                              detail: detail,
+                                              backlight: backlight,
+                                              color: Colors.white,
+                                            ),
+                                            size: const Size(64, 51),
                                           ),
-                                          size: const Size(64, 51),
-                                        ),
-                                        Text(
-                                          stage,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
+                                          Text(
+                                            stage,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          if (capturing)
-                            const Center(child: CircularProgressIndicator()),
-                        ],
+                            if (capturing)
+                              const Center(child: CircularProgressIndicator()),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .46,
-                    ),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            '${(photos.length + 1).clamp(1, shotCount)}/$shotCount · $stage',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(instruction),
-                          const SizedBox(height: 12),
-                          if (captureFailed && !capturing)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * .46,
+                      ),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                             Text(
-                              AppScope.of(context).model.t('ai_copy_063'),
-                              style: TextStyle(color: colors.primary),
+                              '${(photos.length + 1).clamp(1, shotCount)}/$shotCount · $stage',
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
-                          if (!capturing)
-                            FilledButton.icon(
-                              onPressed: take,
-                              icon: const Icon(Icons.camera_alt_outlined),
-                              label: Text(
-                                AppScope.of(context).model.t('ai_copy_007'),
+                            const SizedBox(height: 8),
+                            Text(instruction),
+                            const SizedBox(height: 12),
+                            if (captureFailed && !capturing)
+                              Text(
+                                AppScope.of(context).model.t('ai_copy_063'),
+                                style: TextStyle(color: colors.primary),
                               ),
-                            ),
-                        ],
+                            if (!capturing)
+                              FilledButton.icon(
+                                onPressed: take,
+                                icon: const Icon(Icons.camera_alt_outlined),
+                                label: Text(
+                                  AppScope.of(context).model.t('ai_copy_007'),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
       ),
     );

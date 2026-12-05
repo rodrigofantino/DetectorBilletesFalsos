@@ -33,6 +33,8 @@ class Banknote {
   String get currency => raw['currency']?.toString() ?? '';
   String get denomination => raw['denomination']?.toString() ?? '';
   String get series => raw['series']?.toString() ?? '';
+  int? get issueYear =>
+      raw['issue_year'] is int ? raw['issue_year'] as int : null;
   String get image => assetPath(
     (raw['image_path'] ??
             catalog.localizations['country_image_paths']?[country] ??
@@ -130,6 +132,10 @@ class Catalog {
   List<Banknote> notes = [];
   Map<String, dynamic> localizations = {};
   Map<String, Banknote> _byId = {};
+  Map<(String, String, String), List<Banknote>> _seriesByDenomination = {};
+
+  (String, String, String) _denominationKey(Banknote note) =>
+      (note.country, note.currency, note.denomination);
 
   Future<void> load({AssetBundle? bundle}) async {
     final assets = bundle ?? rootBundle;
@@ -150,9 +156,23 @@ class Catalog {
     if (_byId.length != notes.length) {
       throw const FormatException('Duplicate banknote identifiers');
     }
+    final groups = <(String, String, String), List<Banknote>>{};
+    for (final note in notes) {
+      (groups[_denominationKey(note)] ??= []).add(note);
+    }
+    _seriesByDenomination = groups.map((key, group) {
+      final ordered = group.indexed.toList();
+      ordered.sort((a, b) {
+        final byYear = (b.$2.issueYear ?? 0).compareTo(a.$2.issueYear ?? 0);
+        return byYear == 0 ? a.$1.compareTo(b.$1) : byYear;
+      });
+      return MapEntry(key, List.unmodifiable(ordered.map((entry) => entry.$2)));
+    });
   }
 
   Banknote? byId(String id) => _byId[id];
+  List<Banknote> seriesFor(Banknote note) =>
+      _seriesByDenomination[_denominationKey(note)] ?? [note];
   List<String> get countries =>
       notes.map((e) => e.country).toSet().toList()..sort();
   List<String> get supportedLocales =>
@@ -182,7 +202,13 @@ class Catalog {
         .toString();
   }
 
-  String text(String key, String locale) => label('ui_texts', key, locale);
+  // Keep Flutter copy changes separate from the pinned migration assets.
+  String text(String key, String locale) => switch ((locale, key)) {
+    ('en', 'ai_copy_016') => 'Choose your subscription plan',
+    ('en', 'ai_copy_049') => 'View subscriptions',
+    ('es', 'ai_copy_017') => 'Análisis de seguridad del billete con IA',
+    _ => label('ui_texts', key, locale),
+  };
 
   List<Banknote> matchCandidates(String text) {
     String normalize(String value) => value

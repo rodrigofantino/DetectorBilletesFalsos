@@ -3,10 +3,19 @@
   "configurations": [
     { "name": "Android · debug", "request": "launch", "type": "dart" },
     {
-      "name": "Android · Firebase local",
+      "name": "Android · Analítica local",
       "request": "launch",
       "type": "dart",
       "toolArgs": ["--dart-define-from-file=config/local-defines.json"]
+    },
+    {
+      "name": "Android · IA local",
+      "request": "launch",
+      "type": "dart",
+      "toolArgs": [
+        "--dart-define-from-file=config/android-auth-defines.json",
+        "--dart-define-from-file=config/local-defines.json"
+      ]
     },
     {
       "name": "iOS · debug",
@@ -15,13 +24,12 @@
       "program": "lib/main.dart"
     },
     {
-      "name": "iOS · Firebase local",
+      "name": "iOS · IA local",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
       "toolArgs": [
-        "--dart-define-from-file=config/ios-auth-defines.json",
-        "--dart-define=AI_APPLE_ENABLED=true"
+        "--dart-define-from-file=config/ios-auth-defines.json"
       ]
     },
     {

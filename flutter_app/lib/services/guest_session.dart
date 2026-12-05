@@ -10,8 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 typedef DeviceSession = ({String userId, String bearer});
 
 class GuestSession {
-  static const enabled = bool.fromEnvironment('AI_GUEST_MODE');
-  static const _endpoint = String.fromEnvironment('AI_BACKEND_URL');
+  static const endpoint = String.fromEnvironment('AI_BACKEND_URL');
   static const _playProject = String.fromEnvironment(
     'PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER',
   );
@@ -21,6 +20,11 @@ class GuestSession {
   static final _changes = StreamController<String?>.broadcast(sync: true);
   static DeviceSession? _session;
   static Future<DeviceSession>? _connecting;
+
+  static bool get isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static String? get userId => _session?.userId;
 
@@ -42,7 +46,7 @@ class GuestSession {
 
   static Future<DeviceSession> _connect() async {
     if (await _readSaved() case final saved?) return saved;
-    final base = Uri.parse(_endpoint);
+    final base = Uri.parse(endpoint);
     final localDebug =
         kDebugMode &&
         {'localhost', '127.0.0.1', '10.0.2.2'}.contains(base.host);

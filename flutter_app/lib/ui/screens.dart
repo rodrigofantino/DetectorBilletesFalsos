@@ -32,15 +32,51 @@ class PageFrame extends StatefulWidget {
 }
 
 class _PageFrameState extends State<PageFrame> {
-  bool tracked = false;
+  PlatformServices? _services;
+  bool _screenTracked = false;
+  bool _trackScheduled = false;
+  bool _routeCurrent = true;
+  bool _tickerEnabled = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!tracked) {
-      tracked = true;
-      AppScope.of(context).services
-          .track('screen_view', {'screen_name': widget.screen});
+    final services = AppScope.of(context).services;
+    if (_services != services) {
+      _services?.removeListener(_servicesChanged);
+      _services = services..addListener(_servicesChanged);
     }
+    _routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _scheduleScreenView();
+  }
+
+  void _servicesChanged() => _scheduleScreenView();
+
+  void _scheduleScreenView() {
+    if (!mounted || _screenTracked || _trackScheduled) return;
+    _trackScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _trackScheduled = false;
+      final services = _services;
+      if (!mounted ||
+          _screenTracked ||
+          !_routeCurrent ||
+          !_tickerEnabled ||
+          services == null ||
+          !services.analyticsAvailable ||
+          services.analyticsConsent != true) {
+        return;
+      }
+      _screenTracked = true;
+      unawaited(services.track('screen_view', {'screen_name': widget.screen}));
+    });
+  }
+
+  @override
+  void dispose() {
+    _services?.removeListener(_servicesChanged);
+    super.dispose();
   }
 
   @override
@@ -373,7 +409,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return PageFrame(
       title: m.t('select_country_title'),
       screen: 'country_select',
-      placement: widget.selectForReview ? 'guided_review' : 'currency_info',
+      placement: widget.selectForReview ? 'manual_selection' : 'currency_info',
       children: [
         Text(m.t('country_hint'), style: Theme.of(context).textTheme.bodyLarge),
         const SizedBox(height: 20),
@@ -413,11 +449,11 @@ class CountryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = AppScope.of(context).model;
-    final notes = m.catalog.notes.where((n) => n.country == country).toList();
+    final notes = _denominationNotes(m.catalog, country);
     return PageFrame(
       title: m.countryLabel(country),
       screen: 'currency_info',
-      placement: selectForReview ? 'guided_review' : 'currency_info',
+      placement: selectForReview ? 'manual_selection' : 'currency_info',
       children: [
         for (final note in notes)
           NoteCard(
@@ -426,13 +462,18 @@ class CountryScreen extends StatelessWidget {
               context,
               selectForReview
                   ? NoteConfirmationScreen(note: note)
-                  : NoteScreen(note: note),
+                  : NoteScreen(note: note, showAllSeries: true),
             ),
           ),
       ],
     );
   }
 }
+
+List<Banknote> _denominationNotes(Catalog catalog, String country) => {
+  for (final note in catalog.notes)
+    if (note.country == country) catalog.seriesFor(note).first,
+}.toList();
 
 class NoteCard extends StatelessWidget {
   const NoteCard({super.key, required this.note, required this.onTap});
@@ -583,96 +624,193 @@ class TransformRotateSpecimen extends StatelessWidget {
 }
 
 class NoteScreen extends StatelessWidget {
-  const NoteScreen({super.key, required this.note});
+  const NoteScreen({super.key, required this.note, this.showAllSeries = false});
+
   final Banknote note;
+  final bool showAllSeries;
+
   @override
   Widget build(BuildContext context) {
     final m = AppScope.of(context).model;
-    final rawFeatures = note.localized('security_features', m.locale);
-    final features = rawFeatures is List
-        ? rawFeatures.map((x) => x.toString()).toList()
-        : <String>[];
+    final title = '${note.denomination} ${m.currencyLabel(note.currency)}';
+    final notes = showAllSeries ? m.catalog.seriesFor(note) : [note];
+    final grouped = notes.length > 1;
     return PageFrame(
-      title: '${note.denomination} ${m.currencyLabel(note.currency)}',
+      title: title,
       screen: 'bill_viewer',
-      actions: [FavoriteButton(note: note)],
+      actions: grouped ? null : [FavoriteButton(note: note)],
       children: [
         Text(
           m.countryLabel(note.country),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        Text(note.series),
+        if (grouped)
+          for (final variant in notes) ...[
+            const SizedBox(height: 16),
+            Card(
+              key: ValueKey('note-series-${variant.id}'),
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              variant.series.isEmpty ? title : variant.series,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                        ),
+                        FavoriteButton(note: variant),
+                      ],
+                    ),
+                    if (variant.issueYear case final year?) Text('$year'),
+                    ..._noteDetails(context, variant, grouped: true),
+                  ],
+                ),
+              ),
+            ),
+          ]
+        else ...[
+          if (note.series.isNotEmpty) Text(note.series),
+          if (note.issueYear case final year?) Text('$year'),
+          ..._noteDetails(context, note, grouped: false),
+        ],
         const SizedBox(height: 20),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: InkWell(
-              onTap: () => openScreen(context, NoteArtworkScreen(note: note)),
-              child: NoteImage(note: note),
+        NoteNavigation(note: note, showAllSeries: showAllSeries),
+      ],
+    );
+  }
+}
+
+List<Widget> _noteDetails(
+  BuildContext context,
+  Banknote note, {
+  required bool grouped,
+}) {
+  final m = AppScope.of(context).model;
+  final rawFeatures = note.localized('security_features', m.locale);
+  final features = rawFeatures is List
+      ? rawFeatures.map((feature) => feature.toString())
+      : const <String>[];
+  void openArtwork() => openScreen(context, NoteArtworkScreen(note: note));
+  final artwork = InkWell(
+    onTap: openArtwork,
+    child: NoteImage(note: note),
+  );
+  return [
+    const SizedBox(height: 20),
+    if (grouped)
+      artwork
+    else
+      Card(
+        child: Padding(padding: const EdgeInsets.all(16), child: artwork),
+      ),
+    OutlinedButton.icon(
+      onPressed: openArtwork,
+      icon: const Icon(Icons.fullscreen),
+      label: Text(m.t('open_note_viewer')),
+    ),
+    const SizedBox(height: 16),
+    Text(
+      note.localized('summary_text', m.locale).toString(),
+      style: Theme.of(context).textTheme.bodyLarge,
+    ),
+    const SizedBox(height: 20),
+    FilledButton.icon(
+      onPressed: () => openScreen(context, NoteConfirmationScreen(note: note)),
+      icon: const Icon(Icons.fact_check_outlined),
+      label: Text(m.t('start_review')),
+    ),
+    const SizedBox(height: 16),
+    SectionLabel(m.t('security_features')),
+    for (final feature in features)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.check_rounded, size: 19),
+            const SizedBox(width: 12),
+            Expanded(child: Text(feature)),
+          ],
+        ),
+      ),
+    Text(
+      formatText(m.t('watermark_prefix'), [
+        note.localized('watermark_text', m.locale).toString(),
+      ]),
+    ),
+    const SizedBox(height: 24),
+    SourceButton(note: note),
+    Text(note.source, style: Theme.of(context).textTheme.bodySmall),
+  ];
+}
+
+class _SeriesSelector extends StatelessWidget {
+  const _SeriesSelector({required this.note, required this.onSelected});
+
+  final Banknote note;
+  final ValueChanged<Banknote> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = AppScope.of(context).model;
+    final variants = model.catalog.seriesFor(note);
+    if (variants.length < 2) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final variant in variants)
+          Card(
+            child: ListTile(
+              selected: variant.id == note.id,
+              onTap: () => onSelected(variant),
+              leading: SizedBox(
+                width: 60,
+                child: NoteImage(note: variant, height: 40),
+              ),
+              title: Text(
+                variant.series.isNotEmpty
+                    ? variant.series
+                    : '${variant.denomination} ${model.currencyLabel(variant.currency)}',
+              ),
+              trailing: variant.id == note.id
+                  ? const Icon(Icons.check_circle_outline)
+                  : null,
             ),
           ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => openScreen(context, NoteArtworkScreen(note: note)),
-          icon: const Icon(Icons.fullscreen),
-          label: Text(m.t('open_note_viewer')),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          note.localized('summary_text', m.locale).toString(),
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: () =>
-              openScreen(context, NoteConfirmationScreen(note: note)),
-          icon: const Icon(Icons.fact_check_outlined),
-          label: Text(m.t('start_review')),
-        ),
-        const SizedBox(height: 16),
-        SectionLabel(m.t('security_features')),
-        for (final feature in features)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.check_rounded, size: 19),
-                const SizedBox(width: 12),
-                Expanded(child: Text(feature)),
-              ],
-            ),
-          ),
-        Text(
-          formatText(m.t('watermark_prefix'), [
-            note.localized('watermark_text', m.locale).toString(),
-          ]),
-        ),
-        const SizedBox(height: 24),
-        SourceButton(note: note),
-        Text(note.source, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 20),
-        NoteNavigation(note: note),
       ],
     );
   }
 }
 
 class NoteNavigation extends StatelessWidget {
-  const NoteNavigation({super.key, required this.note});
+  const NoteNavigation({
+    super.key,
+    required this.note,
+    this.showAllSeries = false,
+  });
   final Banknote note;
+  final bool showAllSeries;
   @override
   Widget build(BuildContext context) {
     final m = AppScope.of(context).model;
-    final notes = m.catalog.notes
-        .where((n) => n.country == note.country)
-        .toList();
+    final notes = _denominationNotes(m.catalog, note.country);
     if (notes.length < 2) return const SizedBox.shrink();
-    final index = notes.indexWhere((n) => n.id == note.id);
+    final representative = m.catalog.seriesFor(note).first;
+    final index = notes.indexWhere((n) => n.id == representative.id);
     void move(int offset) => Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) =>
-            NoteScreen(note: notes[(index + offset) % notes.length]),
+        builder: (_) => NoteScreen(
+          note: notes[(index + offset) % notes.length],
+          showAllSeries: showAllSeries,
+        ),
       ),
     );
     return Row(
@@ -763,50 +901,8 @@ class SourceButton extends StatelessWidget {
   }
 }
 
-class SetupScreen extends StatefulWidget {
+class SetupScreen extends StatelessWidget {
   const SetupScreen({super.key});
-  @override
-  State<SetupScreen> createState() => _SetupScreenState();
-}
-
-class _SetupScreenState extends State<SetupScreen> {
-  bool scanning = false;
-  String? status;
-  List<Banknote> candidates = [];
-  Future<void> scan() async {
-    final scope = AppScope.of(context);
-    setState(() {
-      scanning = true;
-      status = null;
-      candidates = [];
-    });
-    scope.services.track('review_started', {'path': 'camera'});
-    final result = await scope.services.scan(scope.model.locale);
-    if (!mounted) return;
-    final found = result['status'] == 'ok'
-        ? scope.model.catalog.matchCandidates(result['text']?.toString() ?? '')
-        : <Banknote>[];
-    scope.services.track('camera_result', {
-      'result_kind': found.isNotEmpty
-          ? 'candidate'
-          : result['status'] == 'ok'
-          ? 'unknown'
-          : result['status'] ?? 'unavailable',
-    });
-    setState(() {
-      scanning = false;
-      candidates = found;
-      status = found.isNotEmpty
-          ? 'scan_candidates'
-          : switch (result['status']) {
-              'ok' => 'scan_unknown',
-              'permission_denied' => 'scan_permission_denied',
-              'cancelled' => 'scan_cancelled',
-              'poor_quality' => 'scan_poor_quality',
-              _ => 'camera_unavailable',
-            };
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -816,26 +912,9 @@ class _SetupScreenState extends State<SetupScreen> {
       screen: 'review_setup',
       placement: 'guided_review',
       children: [
-        Text(
-          m.t('review_setup_intro'),
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
+        Text(m.t('country_hint'), style: Theme.of(context).textTheme.bodyLarge),
         const SizedBox(height: 24),
         FilledButton.icon(
-          onPressed: scanning ? null : scan,
-          icon: scanning
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.camera_alt_outlined),
-          label: Text(
-            m.t(scanning ? 'scan_processing' : 'review_camera_option'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
           onPressed: () {
             AppScope.of(context).services
                 .track('review_started', {'path': 'manual'});
@@ -844,30 +923,26 @@ class _SetupScreenState extends State<SetupScreen> {
           icon: const Icon(FeatureIcons.catalog),
           label: Text(m.t('review_manual_option')),
         ),
-        if (status != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(m.t(status!)),
-          ),
-        for (final note in candidates)
-          NoteCard(
-            note: note,
-            onTap: () {
-              AppScope.of(context).services.track('candidate_confirmed', {});
-              openScreen(context, NoteConfirmationScreen(note: note));
-            },
-          ),
       ],
     );
   }
 }
 
-class NoteConfirmationScreen extends StatelessWidget {
+class NoteConfirmationScreen extends StatefulWidget {
   const NoteConfirmationScreen({super.key, required this.note});
   final Banknote note;
+
+  @override
+  State<NoteConfirmationScreen> createState() => _NoteConfirmationScreenState();
+}
+
+class _NoteConfirmationScreenState extends State<NoteConfirmationScreen> {
+  Banknote? _selectedNote;
+
   @override
   Widget build(BuildContext context) {
     final m = AppScope.of(context).model;
+    final note = _selectedNote ?? widget.note;
     return PageFrame(
       title: m.t('choose_banknote'),
       screen: 'review_setup',
@@ -878,9 +953,13 @@ class NoteConfirmationScreen extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         Text(m.countryLabel(note.country)),
-        Text(note.series),
+        if (note.series.isNotEmpty) Text(note.series),
         const SizedBox(height: 24),
         NoteImage(note: note),
+        _SeriesSelector(
+          note: note,
+          onSelected: (variant) => setState(() => _selectedNote = variant),
+        ),
         const SizedBox(height: 24),
         if (!note.hasSpecificReview)
           Padding(
@@ -1215,6 +1294,10 @@ class _LightScreenState extends State<LightScreen>
   bool paused = false;
   bool enabled = false;
   PlatformServices? lightServices;
+  bool screenTracked = false;
+  bool trackScheduled = false;
+  bool routeCurrent = true;
+  bool tickerEnabled = true;
   @override
   void initState() {
     super.initState();
@@ -1228,15 +1311,45 @@ class _LightScreenState extends State<LightScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final services = AppScope.of(context).services;
+    if (lightServices != services) {
+      lightServices?.removeListener(_servicesChanged);
+      lightServices = services..addListener(_servicesChanged);
+    }
+    routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!enabled) {
       enabled = true;
-      lightServices = AppScope.of(context).services;
       unawaited(lightServices!.setLightMode(true));
       unawaited(AppScope.of(context).model.recordSuccessfulUse());
-      lightServices!.track('screen_view', {
-        'screen_name': widget.watermark ? 'watermark_viewer' : 'uv_detector',
-      });
     }
+    _scheduleScreenView();
+  }
+
+  void _servicesChanged() => _scheduleScreenView();
+
+  void _scheduleScreenView() {
+    if (!mounted || screenTracked || trackScheduled) return;
+    trackScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      trackScheduled = false;
+      final services = lightServices;
+      if (!mounted ||
+          screenTracked ||
+          !routeCurrent ||
+          !tickerEnabled ||
+          services == null ||
+          !services.analyticsAvailable ||
+          services.analyticsConsent != true) {
+        return;
+      }
+      screenTracked = true;
+      unawaited(
+        services.track('screen_view', {
+          'screen_name': widget.watermark ? 'watermark_viewer' : 'uv_detector',
+        }),
+      );
+    });
   }
 
   @override
@@ -1252,6 +1365,7 @@ class _LightScreenState extends State<LightScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    lightServices?.removeListener(_servicesChanged);
     unawaited(lightServices?.setLightMode(false) ?? Future<void>.value());
     controller.dispose();
     super.dispose();
@@ -1339,64 +1453,107 @@ class SettingsScreen extends StatelessWidget {
     final m = scope.model;
     return ListenableBuilder(
       listenable: scope.services,
-      builder: (context, _) => PageFrame(
-        title: m.t('menu_more'),
-        screen: 'about',
-        placement: 'main_menu',
-        children: [
-          SectionLabel(m.t('language_label')),
-          OutlinedButton.icon(
-            onPressed: () => _language(context),
-            icon: const Icon(Icons.translate),
-            label: Text(m.locale),
-          ),
-          const SizedBox(height: 24),
-          ActionTile(
-            title: m.t('ai_copy_105'),
-            subtitle: m.t('ai_copy_106'),
-            icon: FeatureIcons.aiAnalysis,
-            onTap: () => openScreen(
-              context,
-              const AiReviewScreen(autoStartAfterSignIn: false),
+      builder: (context, _) {
+        final plan = scope.services.activeSubscriptionPlan;
+        final validUntil = scope.services.activeSubscriptionValidUntil;
+        return PageFrame(
+          title: m.t('menu_more'),
+          screen: 'about',
+          placement: 'main_menu',
+          children: [
+            SectionLabel(m.t('language_label')),
+            OutlinedButton.icon(
+              onPressed: () => _language(context),
+              icon: const Icon(Icons.translate),
+              label: Text(m.locale),
             ),
-          ),
-          if (scope.services.hasPurchaseStore)
+            const SizedBox(height: 24),
             ActionTile(
-              title: m.t('ai_copy_107'),
-              icon: Icons.restore,
-              onTap: scope.services.restoringPurchases
-                  ? null
-                  : () => _restorePurchases(context),
+              title: m.t('ai_copy_049'),
+              subtitle: m.t('ai_copy_105'),
+              icon: FeatureIcons.aiAnalysis,
+              onTap: () =>
+                  openScreen(context, const AiReviewScreen.subscriptions()),
             ),
-          ActionTile(
-            title: m.t('rate_this_app'),
-            icon: Icons.star_outline_rounded,
-            onTap: scope.services.requestReview,
-          ),
-          ActionTile(
-            title: m.t('menu_library'),
-            icon: Icons.bookmarks_outlined,
-            onTap: () => openScreen(context, const LibraryScreen()),
-          ),
-          if (scope.services.analyticsAvailable)
-            SwitchListTile(
-              value: scope.services.analyticsConsent ?? false,
-              onChanged: scope.services.setAnalyticsConsent,
-              title: Text(
-                m.t(
-                  scope.services.analyticsConsent == true
-                      ? 'analytics_disable'
-                      : 'analytics_enable',
+            if (scope.services.hasPurchaseStore &&
+                plan != null &&
+                validUntil != null)
+              Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  leading: const Icon(Icons.verified_outlined),
+                  title: Text(
+                    m.t(plan == 'month' ? 'ai_copy_019' : 'ai_copy_020'),
+                  ),
+                  subtitle: Text(
+                    '${MaterialLocalizations.of(context).formatMediumDate(validUntil.toLocal())} · '
+                    '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(validUntil.toLocal()))}',
+                  ),
                 ),
               ),
+            if (scope.services.hasPurchaseStore)
+              ActionTile(
+                title: m.t('ai_copy_107'),
+                icon: Icons.restore,
+                onTap: scope.services.restoringPurchases
+                    ? null
+                    : () => _restorePurchases(context),
+              ),
+            ActionTile(
+              title: m.t('rate_this_app'),
+              icon: Icons.star_outline_rounded,
+              onTap: scope.services.requestReview,
             ),
-          const SizedBox(height: 24),
-          SectionLabel(m.t('about_title')),
-          Text(m.t('about_body')),
-          const SizedBox(height: 12),
-          Text(formatText(m.t('about_version_label'), ['2.116'])),
-        ],
-      ),
+            ActionTile(
+              title: m.t('menu_library'),
+              icon: Icons.bookmarks_outlined,
+              onTap: () => openScreen(context, const LibraryScreen()),
+            ),
+            if (scope.services.analyticsAvailable)
+              SwitchListTile(
+                value: scope.services.analyticsConsent ?? false,
+                onChanged: scope.services.setAnalyticsConsent,
+                title: Text(
+                  m.t(
+                    scope.services.analyticsConsent == true
+                        ? 'analytics_disable'
+                        : 'analytics_enable',
+                  ),
+                ),
+              ),
+            if (scope.services.isIOS) ...[
+              ActionTile(
+                title: m.locale == 'es'
+                    ? 'Política de privacidad'
+                    : 'Privacy Policy',
+                icon: Icons.privacy_tip_outlined,
+                onTap: () => launchUrl(
+                  Uri.parse('https://app-simple.com.ar/privacy/'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+              ActionTile(
+                title: m.locale == 'es' ? 'Términos de uso' : 'Terms of Use',
+                icon: Icons.description_outlined,
+                onTap: () => launchUrl(
+                  Uri.parse(
+                    'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+                  ),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            SectionLabel(m.t('about_title')),
+            Text(m.t('about_body')),
+            const SizedBox(height: 12),
+            Text(formatText(m.t('about_version_label'), ['2.128'])),
+          ],
+        );
+      },
     );
   }
 

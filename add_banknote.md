@@ -3,22 +3,21 @@
 Esta guía define el mínimo obligatorio para incorporar un país al catálogo de
 billetes. No agregar un país ni una denominación incompleta.
 
-## Cobertura mínima por país
+## Cobertura y orden de las series
 
-Agregar exactamente **tres billetes vigentes** por país:
-
-1. Identificar las denominaciones de curso legal que el banco central o la
-   autoridad emisora mantenga vigentes.
-2. Seleccionar las **tres denominaciones más altas** de ese conjunto.
-3. Si el país emite menos de tres denominaciones vigentes, agregar todas las
-   disponibles y documentar la excepción en el PR o changelog.
-4. Para países de la Eurozona, usar billetes de euro y modelarlos como
-   `Eurozone`; no crear fichas nacionales duplicadas sin una necesidad de
-   contenido específica.
+- Se pueden agregar todas las denominaciones y series de curso legal
+  verificadas con el emisor.
+- Si se conoce el año de emisión de un diseño, guardarlo como el entero
+  `issue_year`. El explorador Flutter muestra primero el más nuevo. Los
+  diseños sin año y los que tienen el mismo año conservan su orden de catálogo
+  dentro del grupo correspondiente.
+- Para países de la Eurozona, usar billetes de euro y modelarlos como
+  `Eurozone`; no crear fichas nacionales duplicadas sin una necesidad de
+  contenido específica.
 
 ## Requisitos obligatorios para cada billete
 
-Cada uno de los tres billetes debe incluir, sin excepciones:
+Cada billete debe incluir, sin excepciones:
 
 - Identificador único y país/moneda correctos.
 - Denominación y serie vigente.
@@ -89,10 +88,14 @@ vigentes equivalentes y completar como mínimo:
   nivel superior, estructura y tipos compatibles con el catálogo.
 - `country`, `currency`, `denomination`, `note_id`, `series`, `image_path` y
   `source`/`source_url` correctos y consistentes.
-- `note_id` único y determinista: la normalización de
-  `<currency>_<denomination>` debe coincidir exactamente con el validador.
+- `note_id` único y estable. Conservar los identificadores existentes.
+  Para agregar una variante, usar la base normalizada
+  `<currency>_<denomination>` seguida de `_<slug_de_serie>`, con segmentos
+  alfanuméricos ASCII en minúscula separados por guiones bajos. El sufijo
+  identifica el diseño y se conserva aunque se corrija el año o nombre.
 - Resumen, marca de agua y medidas de seguridad legacy, y sus equivalentes
-  localizados para todos los locales activos de `AppState.SUPPORTED_LOCALES`.
+  localizados para todos los locales activos de `Catalog.supportedLocales`
+  en Flutter o de `AppState.SUPPORTED_LOCALES` en Godot.
 - Las listas localizadas de medidas deben mantener el mismo conteo y orden que
   la lista de referencia en inglés, si técnicamente se necesita; no dejar
   traducciones, claves ni textos vacíos para ningún locale activo.
@@ -117,7 +120,7 @@ registros existentes y con el validador de compatibilidad antes de continuar.
 - Un paso UV solo puede requerir `external_uv_lamp` y debe declarar
   `optional=true`.
 - Cada paso de calidad de lanzamiento debe incluir texto no vacío para todos
-  los locales activos de `AppState.SUPPORTED_LOCALES`; una imagen o región de
+  los locales activos del catálogo afectado. Una imagen o región de
   referencia sigue siendo opcional, pero válida si está presente. El inglés
   solo puede ser referencia técnica de orden o fallback, nunca sustituto de un
   locale activo faltante.
@@ -127,8 +130,11 @@ registros existentes y con el validador de compatibilidad antes de continuar.
 
 ## Imágenes specimen
 
-- Guardar la imagen en `godot/assets/bills_official/`.
-- Usar un nombre estable: `<pais>_<denominacion>_front.<ext>`.
+- En la app activa, guardar la imagen en `flutter_app/assets/bills_runtime/`
+  siguiendo la estructura de sus recursos existentes. Para un alta solicitada
+  en Godot, usar `godot/assets/bills_official/`.
+- Usar un nombre estable: `<pais>_<denominacion>_front.<ext>` o
+  `<pais>_<denominacion>_<slug_de_serie>_front.<ext>` para variantes.
 - Preferir PNG o JPG descargado de la fuente oficial.
 - No redimensionar ni recomprimir el archivo fuente.
 - Confirmar visualmente que la textura no quede recortada en `CurrencyInfo`.
@@ -139,14 +145,16 @@ registros existentes y con el validador de compatibilidad antes de continuar.
 
 Antes de dar por terminado un país:
 
-- Registrar la información en `godot/data/currencyinfo.json` usando las
-  claves y formatos existentes.
+- Registrar la información en `flutter_app/assets/data/currencyinfo.json`
+  para Flutter y su backend. Si el pedido incluye Godot, usar también su
+  catálogo en `godot/data/currencyinfo.json`.
 - Completar `source_url` con la página oficial directa de cada denominación.
 - Verificar que las medidas de seguridad correspondan a ese billete, no a una
   serie anterior ni a otro país.
 - Probar selección de país, tarjeta de información, apertura del enlace
   oficial y visualización de la imagen completa en una pantalla angosta.
-- Ejecutar `tools/validate_currencyinfo.ps1` y el parseo headless de Godot.
+- Ejecutar `tools/validate_currencyinfo.ps1` con el catálogo afectado y
+  probar en modo headless el flujo de la implementación modificada.
 
 ### Validación de compatibilidad y modo release
 
@@ -158,8 +166,10 @@ Antes de dar por terminado un país:
 - En modo release, completar todos los campos de calidad de lanzamiento,
   ejecutar la validación release y reportar los fallos legacy existentes en
   lugar de evitarlos o degradar la validación.
-- Ejecutar el parseo headless y verificar en UI el selector de país, tarjeta,
-  imagen completa, enlace oficial y pasos de revisión en una pantalla angosta.
+- Verificar en UI el selector de país, tarjeta, imagen completa, enlace
+  oficial y pasos de revisión en una pantalla angosta. En Flutter, verificar
+  además el orden y selección de variantes. Si se modificó Godot, ejecutar
+  también su parseo headless.
 
 ## Lista de control por país
 
@@ -179,21 +189,22 @@ Antes de dar por terminado un país:
   fuente oficial y registrar la fuente no oficial utilizada, incluyendo su
   URL y el motivo por el que fue necesaria.
 
-- [ ] Tres denominaciones vigentes más altas seleccionadas.
-- [ ] Tres imágenes specimen oficiales completas incorporadas.
-- [ ] Tres enlaces oficiales directos incorporados.
+- [ ] Denominaciones y series de curso legal verificadas con el emisor.
+- [ ] Imágenes specimen oficiales completas incorporadas.
+- [ ] Enlaces oficiales directos incorporados.
 - [ ] Medidas de seguridad verificadas para cada denominación.
 - [ ] Datos, nombres de archivo y país correctos.
 - [ ] schema_version: 2, colección CurrencyInfo y campos country/currency/denomination/note_id/series/image_path/source completos.
-- [ ] note_id único coincide con la normalización de currency_denomination del validador.
-- [ ] Legacy y localizaciones no vacías para todos los locales activos de AppState.SUPPORTED_LOCALES de resumen, marca de agua y medidas completos; conteo/orden de medidas coincide con la referencia técnica inglesa si corresponde.
+- [ ] note_id único usa la base normalizada y el sufijo de serie cuando corresponda; los IDs existentes se conservan.
+- [ ] issue_year coincide con el año oficial cuando se conoce; las series sin año permanecen al final.
+- [ ] Legacy y localizaciones no vacías para todos los locales activos del catálogo afectado de resumen, marca de agua y medidas completos; conteo/orden de medidas coincide con la referencia técnica inglesa si corresponde.
 - [ ] Metadatos de reconocimiento, estado y pasos de revisión de calidad de lanzamiento completos.
 - [ ] recognition.front_reference coincide exactamente con image_path y denomination_tokens incluye la denominación.
 - [ ] En release text_tokens y series no están vacíos; compat legacy no se usó para datos finales nuevos.
 - [ ] review.status es ready, hay al menos dos pasos y sus IDs estables son únicos.
 - [ ] Cada paso usa método/lado/equipo permitidos; existe uno con equipment: "none" y UV solo usa external_uv_lamp con optional=true.
-- [ ] Cada paso incluye texto no vacío para todos los locales activos de AppState.SUPPORTED_LOCALES; región/imagen de referencia es opcional pero válida si se incluye.
+- [ ] Cada paso incluye texto no vacío para todos los locales activos del catálogo afectado; región/imagen de referencia es opcional pero válida si se incluye.
 - [ ] Si se agregó un idioma: AppState.SUPPORTED_LOCALES y $supportedLocales del validador se actualizaron atómicamente; también se completaron normalización/display de locale, textos UI/país/moneda/Acerca de y todos los mapas del catálogo.
 - [ ] Validador de compatibilidad y baseline esperado de conteo/hash ejecutados y actualizados intencionalmente si corresponde.
 - [ ] Validación release ejecutada; fallos legacy existentes reportados sin bypass.
-- [ ] Flujo visual validado en Godot.
+- [ ] Flujo visual validado en la implementación modificada.
