@@ -72,6 +72,20 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(server.account(first['userId'])['credits'], 2)
             self.assertEqual(server.account(repeated['userId'])['credits'], 0)
 
+    def test_guest_failure_diagnostics_exclude_sensitive_exception_details(self):
+        request = {'platform': 'ios', 'installationId': 'a' * 43,
+                   'deviceToken': 'private-device-token'}
+        with patch.dict('os.environ', {'GUEST_SESSION_SECRET': 'test-key-' * 8}), \
+                self.assertLogs(level='ERROR') as logs:
+            with self.assertRaises(server.ApiError) as raised:
+                server.guest_session(request, apple_check=Mock(
+                    side_effect=json.JSONDecodeError('private-device-token', 'private-body', 0)))
+        self.assertEqual((raised.exception.status, raised.exception.code), (503, 'guest_unavailable'))
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn('stage=devicecheck_query category=invalid_json', logs.output[0])
+        self.assertNotIn('private-device-token', logs.output[0])
+        self.assertNotIn('private-body', logs.output[0])
+
     def test_ios_devicecheck_uses_distinct_tokens_for_query_and_update(self):
         key = Path(self.directory.name) / 'devicecheck-key.p8'
         key.write_text('test key')
@@ -96,6 +110,24 @@ class ServerTest(unittest.TestCase):
                 server.guest_devices.apple_device_check(
                     {'deviceToken': proof['deviceToken'], 'updateDeviceToken': proof['deviceToken']},
                     'update_two_bits', {'bit0': True})
+
+    def test_ios_devicecheck_accepts_alternate_missing_bit_state_response(self):
+        key = Path(self.directory.name) / 'devicecheck-key.p8'
+        key.write_text('test key')
+        environment = {
+            'APPLE_GUEST_ENABLED': 'true', 'APPLE_DEVICECHECK_KEY_FILE': str(key),
+            'APPLE_DEVICECHECK_KEY_ID': 'key-id', 'APPLE_DEVICECHECK_TEAM_ID': 'team-id',
+        }
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = b'Failed to find bit state\n'
+        with patch.dict('os.environ', environment), \
+                patch.dict('sys.modules', {'jwt': SimpleNamespace(encode=lambda *a, **k: 'jwt')}), \
+                patch('urllib.request.urlopen', return_value=response):
+            self.assertEqual(server.guest_devices.apple_device_check(
+                {'deviceToken': 'query-token-' * 3}, 'query_two_bits'),
+                {'bit0': False, 'bit1': False})
 
     def test_ios_ambiguous_devicecheck_update_does_not_repeat_trial(self):
         bits = {'bit0': False, 'bit1': False}
@@ -498,6 +530,42 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(result['report']['features'][0]['status'], 'unverified')
             self.assertEqual(result['report']['features'][0]['photo'], 'none')
             self.assertEqual(result['report']['confidence'], 'low')
+
+    def test_wear_limits_only_the_affected_feature(self):
+        features = [
+            {'name': 'Thread', 'status': 'inconsistent', 'observation': 'The location is torn.',
+             'photo': 'front', 'microprint': False, 'wearLimitsCheck': True},
+            {'name': 'Watermark', 'status': 'partial', 'observation': 'A faint clue remains under a fold.',
+             'photo': 'backlight', 'microprint': False, 'wearLimitsCheck': True},
+            {'name': 'Print', 'status': 'consistent', 'observation': 'The mark is clear.',
+             'photo': 'front', 'microprint': False, 'wearLimitsCheck': False},
+            {'name': 'Portrait watermark', 'status': 'consistent',
+             'observation': 'The portrait matches; a fold obscures the remaining details.',
+             'photo': 'backlight', 'microprint': False, 'wearLimitsCheck': True},
+        ]
+        payload = {'summary': 'The thread conflicts with the reference.', 'confidence': 'medium', 'features': features}
+        with patch.object(server, 'structured_response', return_value=payload):
+            result = server.model_report(self.notes['ars_20000'], 'es', self.request['images'],
+                                         ['front', 'back', 'backlight'])
+        self.assertEqual([item['status'] for item in result['features']],
+                         ['unverified', 'partial', 'consistent', 'consistent'])
+        self.assertEqual([item['wearLimitsCheck'] for item in result['features']], [True, True, False, True])
+        self.assertEqual(result['features'][0]['observation'], '')
+        self.assertEqual(result['summary'], '')
+
+    def test_missing_photo_cannot_support_a_wear_warning(self):
+        feature = {'name': 'Thread', 'status': 'inconsistent', 'observation': 'Torn thread.',
+                   'photo': 'backlight', 'microprint': False, 'wearLimitsCheck': True}
+        payload = {'summary': 'The thread is torn.', 'confidence': 'high', 'features': [feature]}
+        with patch.object(server, 'structured_response', return_value=payload):
+            result = server.model_report(self.notes['ars_20000'], 'es', self.request['images'][:2],
+                                         ['front', 'back'])
+        self.assertEqual(result['features'][0]['status'], 'unverified')
+        self.assertEqual(result['features'][0]['photo'], 'none')
+        self.assertFalse(result['features'][0]['wearLimitsCheck'])
+        self.assertEqual(result['features'][0]['observation'], '')
+        self.assertEqual(result['summary'], '')
+        self.assertEqual(result['confidence'], 'low')
 
     def test_capture_plan_only_requests_documented_photo_targets(self):
         note = {

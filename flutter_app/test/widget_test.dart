@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:banknote_guide/core/app_model.dart';
@@ -356,6 +357,81 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Mexico 500 Family G specimen and review fit a narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final note = catalog.byId('mxn_500')!;
+    await tester.pumpWidget(
+      AppScope(
+        model: model,
+        services: services,
+        child: MaterialApp(
+          theme: appTheme(),
+          home: NoteScreen(note: note),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NoteImage), findsOneWidget);
+    expect(note.image, 'assets/bills_runtime/mx_500_family_g_front.png');
+    for (
+      var attempt = 0;
+      attempt < 5 && find.byType(SourceButton).evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      tester.widget<SourceButton>(find.byType(SourceButton)).note.sourceUrl,
+      'https://www.banxico.org.mx/billetes-y-monedas/billete-500-pesos-familia-g-c.html',
+    );
+    expect(note.reviewSteps(model.locale), hasLength(9));
+
+    for (
+      var attempt = 0;
+      attempt < 5 && find.byType(FilledButton).evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, 360));
+      await tester.pumpAndSettle();
+    }
+    final noteStart = find.byType(FilledButton).first;
+    await tester.ensureVisible(noteStart);
+    await tester.tap(noteStart);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteConfirmationScreen), findsOneWidget);
+
+    final confirmationStart = find.descendant(
+      of: find.byType(NoteConfirmationScreen),
+      matching: find.byType(FilledButton),
+    );
+    await tester.drag(
+      find.descendant(
+        of: find.byType(NoteConfirmationScreen),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, -320),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(confirmationStart);
+    await tester.tap(confirmationStart);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsOneWidget);
+    final firstStep = note.raw['review']['steps'][0];
+    final title =
+        firstStep['title_texts'][model.locale] ??
+        firstStep['title_texts']['en'];
+    expect(find.text(title.toString()), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Mexico 50 Family G specimen fits a narrow screen', (
     tester,
   ) async {
@@ -487,14 +563,15 @@ void main() {
         lessThan(tester.getBottomRight(find.byType(PageView)).dy),
       );
 
-      await tester.runAsync(() => model.setLocale('ar'));
+      // Locale updates notify synchronously; keep pumping while saves complete.
+      unawaited(model.setLocale('ar'));
       await tester.pumpAndSettle();
       final arabicTitle = find.text(
         'ما الذي ستفحصه إذا ساورك الشك بشأن ورقة نقدية؟',
       );
       expect(arabicTitle, findsOneWidget);
       expect(Directionality.of(tester.element(arabicTitle)), TextDirection.rtl);
-      await tester.runAsync(() => model.setLocale('es'));
+      unawaited(model.setLocale('es'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Siguiente'));
@@ -574,7 +651,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Revisión manual'));
+    await tester.tap(find.text(model.t('menu_guided_review')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(model.t('review_manual_option')));
     await tester.pumpAndSettle();

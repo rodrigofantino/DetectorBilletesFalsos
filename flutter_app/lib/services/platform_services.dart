@@ -42,6 +42,8 @@ class PlatformServices extends ChangeNotifier {
   static const channel = MethodChannel('banknote_guide/platform');
   static const storeUrl =
       'https://play.google.com/store/apps/details?id=$packageId';
+  static const iosStoreUrl =
+      'https://apps.apple.com/app/id6840624221?action=write-review';
   static const bannerUnits = <String, String>{
     'main_menu': 'ca-app-pub-4703386652643425/9145624203',
     'ai_review': 'ca-app-pub-4703386652643425/1828795717',
@@ -51,7 +53,6 @@ class PlatformServices extends ChangeNotifier {
     'tool': 'ca-app-pub-4703386652643425/2253751481',
     'currency_info': 'ca-app-pub-4703386652643425/9226353946',
   };
-  static const interstitialUnit = 'ca-app-pub-4703386652643425/5255319345';
   static const iosBannerUnits = <String, String>{
     'main_menu': 'ca-app-pub-4703386652643425/7094608414',
     'ai_review': 'ca-app-pub-4703386652643425/9012205648',
@@ -61,7 +62,6 @@ class PlatformServices extends ChangeNotifier {
     'currency_info': 'ca-app-pub-4703386652643425/1339543841',
     'manual_selection': 'ca-app-pub-4703386652643425/1339543841',
   };
-  static const iosInterstitialUnit = 'ca-app-pub-4703386652643425/5264532326';
   static const allowedEvents = <String, Set<String>>{
     'screen_view': {'screen_name'},
     'review_started': {'path'},
@@ -120,12 +120,9 @@ class PlatformServices extends ChangeNotifier {
   Completer<PurchaseRestoreResult>? _appleRestoreCompletion;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   final Set<String> _redeemingAppleTransactions = {};
-  InterstitialAd? _interstitial;
   FirebaseAnalytics? _analytics;
   bool _disposed = false;
   bool _initializing = false;
-  bool _showingInterstitial = false;
-  bool _loadingInterstitial = false;
 
   bool get isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -533,10 +530,6 @@ class PlatformServices extends ChangeNotifier {
     adsRemoved = removed;
     if (removed) {
       bannerCache.clear();
-      _interstitial?.dispose();
-      _interstitial = null;
-    } else if (adsInitialized) {
-      _loadInterstitial();
     }
     _notify();
   }
@@ -549,7 +542,6 @@ class PlatformServices extends ChangeNotifier {
       await MobileAds.instance.initialize();
       if (_disposed) return;
       adsInitialized = true;
-      if (!adsRemoved) _loadInterstitial();
       _notify();
     } catch (_) {
       // Reference and inspection screens remain available without ads.
@@ -574,98 +566,23 @@ class PlatformServices extends ChangeNotifier {
       supportsAds &&
       (isIOS ? iosBannerUnits : bannerUnits).containsKey(placement);
 
-  static String interstitialUnitFor({bool production = kReleaseMode}) {
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    if (!production) {
-      return ios
-          ? 'ca-app-pub-3940256099942544/4411468910'
-          : 'ca-app-pub-3940256099942544/1033173712';
-    }
-    return ios ? iosInterstitialUnit : interstitialUnit;
-  }
-
-  void _loadInterstitial() {
-    if (!supportsAds ||
-        !adsInitialized ||
-        adsRemoved ||
-        _interstitial != null ||
-        _loadingInterstitial ||
-        _disposed) {
-      return;
-    }
-    _loadingInterstitial = true;
-    InterstitialAd.load(
-      adUnitId: interstitialUnitFor(),
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          _loadingInterstitial = false;
-          if (_disposed || adsRemoved) {
-            ad.dispose();
-          } else {
-            _interstitial = ad;
-          }
-        },
-        onAdFailedToLoad: (_) {
-          _loadingInterstitial = false;
-        },
-      ),
-    );
-  }
-
-  /// The caller applies the preserved third-completed-review-per-day policy.
-  /// No ad is shown late if one was unavailable at that completion.
-  Future<void> showReviewInterstitial() async {
-    final ad = _interstitial;
-    if (!supportsAds || adsRemoved || ad == null || _showingInterstitial) {
-      return;
-    }
-    _interstitial = null;
-    _showingInterstitial = true;
-    final completion = Completer<void>();
-    void finish() {
-      ad.dispose();
-      _showingInterstitial = false;
-      if (!completion.isCompleted) completion.complete();
-      _loadInterstitial();
-    }
-
-    ad.fullScreenContentCallback = FullScreenContentCallback<InterstitialAd>(
-      onAdDismissedFullScreenContent: (_) => finish(),
-      onAdFailedToShowFullScreenContent: (_, _) => finish(),
-    );
+  Future<bool> tryNativeReview() async {
+    if (!isAndroid && !isIOS) return false;
     try {
-      await ad.show();
-      await completion.future;
-    } catch (_) {
-      finish();
-    }
-  }
-
-  Future<void> requestReview() async {
-    if (!isAndroid) {
-      await openStore();
-      return;
-    }
-    try {
-      if (prefs.getBool('manual_review_requested') == true ||
-          !await InAppReview.instance.isAvailable()) {
-        await openStore();
-        return;
-      }
-      final started = DateTime.now();
+      if (!await InAppReview.instance.isAvailable()) return false;
       await InAppReview.instance.requestReview().timeout(
         const Duration(seconds: 12),
       );
       await prefs.setBool('manual_review_requested', true);
-      // Play does not disclose whether the user submitted a rating. The old
-      // implementation falls back when the native flow returns immediately.
-      if (DateTime.now().difference(started).inMilliseconds < 1200) {
-        await openStore();
-      }
+      return true;
     } catch (_) {
-      await openStore();
+      return false;
     }
+  }
+
+  Future<void> requestReview() async {
+    await prefs.setBool('manual_review_requested', true);
+    if (!await tryNativeReview()) await openStore();
   }
 
   Future<void> openStore() async {
@@ -683,7 +600,7 @@ class PlatformServices extends ChangeNotifier {
     }
     try {
       final opened = await launchUrl(
-        Uri.parse(storeUrl),
+        Uri.parse(isIOS ? iosStoreUrl : storeUrl),
         mode: LaunchMode.externalApplication,
       );
       if (!opened) _message('review_store_unavailable');
@@ -918,7 +835,6 @@ class PlatformServices extends ChangeNotifier {
     _subscriptionLifecycle?.dispose();
     _subscriptionRefreshTimer?.cancel();
     _subscriptionAdsExpiry?.cancel();
-    _interstitial?.dispose();
     unawaited(setLightMode(false));
     super.dispose();
   }

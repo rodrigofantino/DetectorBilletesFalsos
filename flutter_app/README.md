@@ -4,9 +4,9 @@ Aplicación Android migrada desde **master `a2c7a05`, versión 2.108**.
 La rama `vscode` nace de ese commit. No incorpora los tres commits posteriores
 de `bill_scaner/v3.0` ni los cambios locales pendientes de esa rama.
 
-La versión Flutter es **2.128** (Android versionCode **2128**). El número supera
+La versión Flutter es **2.129** (Android versionCode **2129**). El número supera
 la última versión versionada del repositorio; no indica que se haya usado v3
-como base. Flutter requiere SemVer, por eso pubspec declara `2.128.0+2128`.
+como base. Flutter requiere SemVer, por eso pubspec declara `2.129.0+2129`.
 
 ## Abrir en VS Code
 
@@ -52,7 +52,7 @@ de IA tiene permiso de iOS y requiere un backend configurado para el análisis.
 Las funciones de Google Play, ML Kit, brillo y analítica de Android quedan
 pendientes de integración en iOS. Los anuncios iOS usan unidades propias para
 el menú, las herramientas, IA, selección e información de billetes y la
-revisión manual, además del intersticial de revisión manual.
+revisión manual.
 
 ## Funciones conservadas
 
@@ -67,9 +67,8 @@ revisión manual, además del intersticial de revisión manual.
 | Luz violeta | Ayuda visual, brillo máximo y pantalla encendida; no emite UV real |
 | Marca de agua | Ciclo de color y pausa/reanudación; restaura el estado de pantalla al salir |
 | Publicidad | Mismos IDs de AdMob y ubicaciones; banners con espacio reservado sólo al cargar |
-| Intersticial | Una oportunidad cada tercera revisión terminada por día local |
 | Compras | Restauración de las compras anteriores de `remove_ads` en Google Play |
-| Reseñas | Acción manual nativa con alternativa Play; feedback optativo en segunda revisión |
+| Reseñas | Solicitud nativa en Android e iOS tras tres días distintos de uso o tres informes de IA; alternativa en la tienda si no está disponible |
 | Analítica | Mismo proyecto Firebase, consentimiento explícito y lista limitada de eventos |
 
 Los banners se reutilizan durante la navegación mediante una caché acotada por

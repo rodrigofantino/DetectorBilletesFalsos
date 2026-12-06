@@ -56,20 +56,23 @@ void main() {
     expect(catalog.seriesFor(catalog.byId('ars_50')!).single.id, 'ars_50');
   });
 
-  test('pre-v3 notes and artwork remain pinned alongside catalog additions', () {
-    expect(catalog.notes.length, 347);
-    expect(catalog.countries.length, 101);
-    expect(catalog.supportedLocales.length, 62);
-    final manifest = jsonDecode(
-      File('assets/data/baseline_manifest.json').readAsStringSync(),
-    ) as Map;
-    expect(manifest['baseline_commit'], 'a2c7a05');
-    final python = Platform.isWindows ? 'python' : 'python3';
-    final result = Process.runSync(python, [
-      'tool/check_catalog_baseline.py',
-    ]);
-    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
-  });
+  test(
+    'pre-v3 notes and artwork remain pinned alongside catalog additions',
+    () {
+      expect(catalog.notes.length, 355);
+      expect(catalog.countries.length, 102);
+      expect(catalog.supportedLocales.length, 62);
+      final manifest = jsonDecode(
+        File('assets/data/baseline_manifest.json').readAsStringSync(),
+      ) as Map;
+      expect(manifest['baseline_commit'], 'a2c7a05');
+      final python = Platform.isWindows ? 'python' : 'python3';
+      final result = Process.runSync(python, [
+        'tool/check_catalog_baseline.py',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    },
+  );
 
   test(
     'Flutter subscription labels preserve the imported localization assets',
@@ -183,8 +186,6 @@ void main() {
       final note = catalog.notes.first;
       expect(await model.recordReview(note.id, now, false), false);
       expect(await model.recordReview(note.id, now, false), false);
-      expect(model.canShowCompletionFeedback, true);
-      await model.markCompletionFeedbackShown();
       expect(model.canShowCompletionFeedback, false);
       expect(await model.recordReview(note.id, now, false), true);
       expect(model.recents, [note.id]);
@@ -204,6 +205,35 @@ void main() {
       expect(restored.history, isEmpty);
       expect(restored.recents, isEmpty);
       expect(restored.favorites, {note.id});
+    },
+  );
+
+  test(
+    'rating eligibility uses three distinct days or three AI reports',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime(2026, 1, 1);
+      var model = AppModel(catalog, prefs, clock: () => now);
+      await model.recordUsageDay();
+      await model.recordUsageDay();
+      now = DateTime(2026, 1, 2);
+      await model.recordUsageDay();
+      expect(model.canShowCompletionFeedback, false);
+      now = DateTime(2026, 1, 3);
+      model = AppModel(catalog, prefs, clock: () => now);
+      await model.recordUsageDay();
+      expect(model.canShowCompletionFeedback, true);
+      await model.markCompletionFeedbackShown();
+      expect(model.canShowCompletionFeedback, false);
+      SharedPreferences.setMockInitialValues({
+        'ai_completed_report_ids': ['1', '2', '3'],
+      });
+      final aiPrefs = await SharedPreferences.getInstance();
+      final aiModel = AppModel(catalog, aiPrefs, clock: () => now);
+      expect(aiModel.canShowCompletionFeedback, true);
+      await aiPrefs.setBool('manual_review_requested', true);
+      expect(aiModel.canShowCompletionFeedback, false);
     },
   );
 

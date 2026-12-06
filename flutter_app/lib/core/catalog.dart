@@ -207,6 +207,28 @@ class Catalog {
     ('en', 'ai_copy_016') => 'Choose your subscription plan',
     ('en', 'ai_copy_049') => 'View subscriptions',
     ('es', 'ai_copy_017') => 'Análisis de seguridad del billete con IA',
+    ('es', 'condition_title') => 'Estado de conservación',
+    ('es', 'condition_very_poor') => 'Muy deteriorado',
+    ('es', 'condition_poor') => 'Deteriorado',
+    ('es', 'condition_fair') => 'Estado aceptable',
+    ('es', 'condition_good') => 'Buen estado',
+    ('es', 'condition_excellent') => 'Excelente estado',
+    ('es', 'condition_undetermined') => 'No se puede determinar',
+    ('es', 'condition_not_evaluated') => 'No evaluado',
+    ('es', 'condition_caption') => 'Estimación visual basada en las fotos.',
+    ('es', 'condition_limits_checks') =>
+      'El deterioro dificulta la revisión de algunas medidas.',
+    (_, 'condition_title') => 'Physical condition',
+    (_, 'condition_very_poor') => 'Very worn',
+    (_, 'condition_poor') => 'Worn',
+    (_, 'condition_fair') => 'Fair condition',
+    (_, 'condition_good') => 'Good condition',
+    (_, 'condition_excellent') => 'Excellent condition',
+    (_, 'condition_undetermined') => 'Cannot be determined',
+    (_, 'condition_not_evaluated') => 'Not evaluated',
+    (_, 'condition_caption') => 'Visual estimate based on the photos.',
+    (_, 'condition_limits_checks') =>
+      'Wear makes some security features harder to review.',
     _ => label('ui_texts', key, locale),
   };
 

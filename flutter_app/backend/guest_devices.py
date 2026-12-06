@@ -96,7 +96,7 @@ def apple_device_check(data, action, bits=None):
         raise
     if action == 'query_two_bits':
         # Apple sends a successful empty response when the app has never written bits.
-        if not payload or payload == b'Bit State Not Found':
+        if not payload or payload.strip() in (b'Bit State Not Found', b'Failed to find bit state'):
             return {'bit0': False, 'bit1': False}
         result = json.loads(payload)
         if not all(type(result.get(bit)) is bool for bit in ('bit0', 'bit1')):

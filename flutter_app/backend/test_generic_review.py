@@ -35,6 +35,7 @@ class GenericReviewTest(unittest.TestCase):
         self.report = Mock(return_value={
             'plausibleBanknote': True, 'metadata': self.metadata,
             'observation': 'Se distingue una franja a contraluz.', 'features': [self.feature],
+            'condition': {'level': 'good', 'observation': 'Pliegues leves.'},
         })
 
     def identify(self, **changes):
@@ -57,6 +58,10 @@ class GenericReviewTest(unittest.TestCase):
 
         result = self.analyze('first', note_id)
         self.assertEqual(result['report']['genericReview']['features'], [self.feature])
+        self.assertEqual(result['report']['genericReview']['condition'],
+                         {'level': 'good', 'observation': 'Pliegues leves.'})
+        self.assertEqual(server.account('first')['history'][0]['report']['genericReview']['condition'],
+                         result['report']['genericReview']['condition'])
         self.assertEqual(result['credits'], 1)
         self.assertEqual(self.analyze('first', note_id), result)
         self.report.assert_called_once()

@@ -1,3 +1,4 @@
+V.2.129_Updated banknote catalog, AI reviews and application experience
 V.2.128_Updated catalog, subscriptions, device verification and release preparation
 V.2.127_Updated banknote catalog, subscriptions, advertising and release preparation
 V.2.126_Prepared release with aligned Android version metadata

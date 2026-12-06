@@ -9,6 +9,79 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'native rating is requested on iOS and Android without timing fallback',
+    () async {
+      const reviewChannel = MethodChannel('dev.britannio.in_app_review');
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(reviewChannel, (call) async {
+            calls.add(call.method);
+            return call.method == 'isAvailable' ? true : null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(reviewChannel, null),
+      );
+      SharedPreferences.setMockInitialValues({});
+      final services = PlatformServices(await SharedPreferences.getInstance());
+      addTearDown(services.dispose);
+      for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(await services.tryNativeReview(), isTrue);
+      }
+      expect(calls, [
+        'isAvailable',
+        'requestReview',
+        'isAvailable',
+        'requestReview',
+      ]);
+    },
+  );
+
+  test('opens the appropriate store for each mobile platform', () async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final urls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'launch') {
+            urls.add((call.arguments as Map)['url'] as String);
+            return true;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    SharedPreferences.setMockInitialValues({});
+    final services = PlatformServices(await SharedPreferences.getInstance());
+    addTearDown(services.dispose);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await services.openStore();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await services.openStore();
+    expect(urls, [
+      'https://apps.apple.com/app/id6840624221?action=write-review',
+      'market://details?id=com.appsimple.DetectorBilleteFalso2',
+    ]);
+  });
+
+  test('native rating reports unavailable without opening a store', () async {
+    const channel = MethodChannel('dev.britannio.in_app_review');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => false);
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    SharedPreferences.setMockInitialValues({});
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final services = PlatformServices(await SharedPreferences.getInstance());
+    addTearDown(services.dispose);
+    expect(await services.tryNativeReview(), isFalse);
+  });
+
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -64,14 +137,6 @@ void main() {
     expect(
       PlatformServices.bannerUnitFor('main_menu', production: false),
       'ca-app-pub-3940256099942544/2934735716',
-    );
-    expect(
-      PlatformServices.interstitialUnitFor(production: true),
-      'ca-app-pub-4703386652643425/5264532326',
-    );
-    expect(
-      PlatformServices.interstitialUnitFor(production: false),
-      'ca-app-pub-3940256099942544/4411468910',
     );
   });
 
@@ -214,9 +279,9 @@ void main() {
     },
   );
 
-  test(
+  testWidgets(
     'iOS restore syncs the store once and preserves legacy entitlement',
-    () async {
+    (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       SharedPreferences.setMockInitialValues({'purchase_remove_ads': true});
       final prefs = await SharedPreferences.getInstance();
@@ -251,12 +316,15 @@ void main() {
       final next = service.restorePurchases();
       expect(service.restoringPurchases, isTrue);
       response.complete([null]);
-      expect(await first, PurchaseRestoreResult.noAppStoreProducts);
-      expect(await next, PurchaseRestoreResult.noAppStoreProducts);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 30));
+      expect(await first, PurchaseRestoreResult.none);
+      expect(await next, PurchaseRestoreResult.none);
       expect(calls, 1);
       expect(service.restoringPurchases, isFalse);
       expect(service.adsRemoved, isTrue);
       expect(prefs.getBool('purchase_remove_ads'), isTrue);
+      debugDefaultTargetPlatformOverride = null;
     },
   );
 

@@ -142,11 +142,19 @@ class AppModel extends ChangeNotifier {
     return daily % 3 == 0;
   }
 
-  bool get canShowCompletionFeedback {
-    final last = (_state['last_feedback_prompt_unix'] as num?)?.toInt() ?? 0;
-    return completedReviews == 2 &&
-        (last <= 0 ||
-            _clock().millisecondsSinceEpoch ~/ 1000 - last >= 14 * 86400);
+  bool get canShowCompletionFeedback =>
+      prefs.getBool('manual_review_requested') != true &&
+      ((_state['last_feedback_prompt_unix'] as num?)?.toInt() ?? 0) <= 0 &&
+      (((_state['review_usage_days'] as List?)?.length ?? 0) >= 3 ||
+          (prefs.getStringList('ai_completed_report_ids')?.length ?? 0) >= 3);
+
+  Future<void> recordUsageDay() async {
+    final days = (_state['review_usage_days'] as List? ?? [])
+        .cast<String>()
+        .toSet();
+    if (days.length >= 3 || !days.add(_today)) return;
+    _state['review_usage_days'] = days.toList();
+    await _save();
   }
 
   Future<void> markCompletionFeedbackShown() async {

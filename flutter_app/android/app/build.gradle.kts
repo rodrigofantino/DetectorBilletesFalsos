@@ -33,7 +33,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         // Keep the public three-decimal release number while pubspec uses SemVer.
-        versionName = "2.128"
+        versionName = "2.129"
     }
 
     signingConfigs {

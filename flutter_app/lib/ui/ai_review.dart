@@ -20,6 +20,24 @@ import 'ai_capture.dart';
 import 'app.dart';
 import 'subscription_copy.dart';
 
+/// The existing report does not identify independent security measures, so
+/// multiple differences cannot safely be counted as independent for red.
+int visualAssessmentLevel(Iterable<Map> features) {
+  final statuses = features
+      .map((feature) => feature['status'])
+      .where(
+        (status) =>
+            const {'consistent', 'partial', 'inconsistent'}.contains(status),
+      )
+      .toList();
+  if (statuses.isEmpty) return 0;
+  if (statuses.contains('inconsistent')) return 2;
+  final matches = statuses.where((status) => status == 'consistent').length;
+  if (statuses.length == 1 && matches == 1) return 0;
+  if (matches >= 2 && matches * 2 > statuses.length) return 3;
+  return 2;
+}
+
 String? genericReviewTitle(
   Map? metadata, {
   required String Function(String) countryLabel,
@@ -501,9 +519,6 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     final services = AppScope.of(context).services;
     setState(() => analysisStage = _AnalysisStage.report);
     final result = await api('/analyze', key: requestId, body: payload);
-    if (payload['reportStage'] == 'initial' && result['id'] is String) {
-      unawaited(services.recordAiReportCompleted(result['id'] as String));
-    }
     if (!mounted) return;
     setState(() {
       pendingAnalysis = null;
@@ -511,6 +526,12 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     });
     saveReport(result);
     showReport(result, initialPayload: payload);
+    if (payload['reportStage'] == 'initial' && result['id'] is String) {
+      unawaited(() async {
+        await services.recordAiReportCompleted(result['id'] as String);
+        if (mounted) await maybeRequestRating(context);
+      }());
+    }
   }
 
   void saveReport(Map<String, dynamic> result, {bool updateCredits = true}) {
@@ -834,6 +855,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
               detailImage = null;
               if (mounted) saveReport(result, updateCredits: false);
             } catch (failure) {
+              if (!mounted || !reportContext.mounted) return;
               final invalidPhoto =
                   failure is FormatException &&
                   {
@@ -907,25 +929,22 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         : features.where((feature) => !observed.contains(feature));
     final visualConfidence =
         !genericMode && report['confidenceScope'] == 'visual_observations';
+    final level = genericMode ? 0 : visualAssessmentLevel(observed);
     final statuses = {for (final feature in observed) feature['status']};
-    final (assessment, level) = switch (statuses) {
-      _ when statuses.contains('inconsistent') => (
-        AppScope.of(context).model.t('ai_copy_024'),
-        1,
-      ),
-      _ when statuses.contains('partial') => (
-        AppScope.of(context).model.t('ai_copy_025'),
-        2,
-      ),
-      _ when statuses.contains('consistent') => (
-        AppScope.of(context).model.t('ai_copy_026'),
-        3,
-      ),
-      _ => (AppScope.of(context).model.t('ai_copy_027'), 0),
+    final assessment = switch (level) {
+      2 when statuses.contains('inconsistent') => AppScope.of(
+        context,
+      ).model.t('ai_copy_024'),
+      2 => AppScope.of(context).model.t('ai_copy_025'),
+      3 => AppScope.of(context).model.t('ai_copy_026'),
+      _ => AppScope.of(context).model.t('ai_copy_027'),
     };
     final title = AppScope.of(context).model.t('ai_copy_028');
-    final meter = AppScope.of(context).model.t('ai_copy_083');
+    final meter = AppScope.of(context).model.t('ai_copy_031');
     final disclaimer = AppScope.of(context).model.t('ai_copy_084');
+    final condition = genericReview == null
+        ? report['condition']
+        : genericReview['condition'];
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       bottomNavigationBar: hasSubscriptionAccess
@@ -958,16 +977,21 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
             ],
-          ] else ...[
-            const SizedBox(height: 24),
-            _ObservationPanel(title: meter, label: assessment, level: level),
-            const SizedBox(height: 24),
           ],
+          const SizedBox(height: 24),
+          _ObservationPanel(title: meter, label: assessment, level: level),
+          const SizedBox(height: 12),
+          _ConditionPanel(condition: condition),
+          if (!genericMode && hasWearLimitedChecks(features)) ...[
+            const SizedBox(height: 8),
+            Text(AppScope.of(context).model.t('condition_limits_checks')),
+          ],
+          const SizedBox(height: 24),
           Text(
-            AppScope.of(context).model.t('ai_copy_031'),
+            AppScope.of(context).model.t('security_features'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          if (observed.isEmpty)
+          if (!genericMode && observed.isEmpty)
             Text(AppScope.of(context).model.t('ai_copy_085'))
           else ...[
             if (visualConfidence) Text('${report['summary']}'),
@@ -982,11 +1006,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 leading: genericMode
                     ? const Icon(Icons.visibility_outlined)
                     : Icon(
-                        switch (feature['status']) {
-                          'consistent' => Icons.check_circle_outline,
-                          'partial' => Icons.visibility_outlined,
-                          _ => Icons.error_outline,
-                        },
+                        Icons.visibility_outlined,
                         color: switch (feature['status']) {
                           'consistent' => _reportGreen,
                           'partial' => _reportYellow,
@@ -1018,7 +1038,14 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                   for (final feature in pending)
                     ListTile(
                       title: Text('${feature['name']}'),
-                      subtitle: Text('${feature['observation']}'),
+                      subtitle: Text(
+                        feature['observation'] is String &&
+                                (feature['observation'] as String)
+                                    .trim()
+                                    .isNotEmpty
+                            ? feature['observation'] as String
+                            : AppScope.of(context).model.t('ai_copy_035'),
+                      ),
                     ),
                 ],
               ),
@@ -1072,9 +1099,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
         ],
       ),
       bottomNavigationBar: !planScreen && !premium
-          ? AppBanner.ai(
-              services: AppScope.of(context).services,
-            )
+          ? AppBanner.ai(services: AppScope.of(context).services)
           : null,
       body: showPlans
           ? SafeArea(
@@ -1514,10 +1539,7 @@ class _SubscriptionPlanListState extends State<_SubscriptionPlanList> {
                         ),
                         (Icons.menu_book_rounded, model.t('menu_currency')),
                         (Icons.light_mode_rounded, model.t('uv_title')),
-                        (
-                          Icons.water_drop_outlined,
-                          model.t('watermark_title'),
-                        ),
+                        (Icons.water_drop_outlined, model.t('watermark_title')),
                       ],
                       terms: copy.terms,
                       subscribe: copy.subscribe,
@@ -1839,6 +1861,91 @@ class _SubscriptionTexture extends CustomPainter {
 const _reportGreen = Color(0xffa8eb92);
 const _reportYellow = Color(0xffffda71);
 const _reportRed = Color(0xffffa19a);
+
+bool hasWearLimitedChecks(Iterable<Map> features) =>
+    features.any((feature) => feature['wearLimitsCheck'] == true);
+
+class _ConditionPanel extends StatelessWidget {
+  const _ConditionPanel({required this.condition});
+
+  final dynamic condition;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = AppScope.of(context).model;
+    final levels = ['very_poor', 'poor', 'fair', 'good', 'excellent'];
+    final raw = condition is Map ? condition as Map : null;
+    final key = raw?['level'];
+    final index = levels.indexOf(key);
+    final label = index >= 0
+        ? key
+        : key == 'undetermined'
+        ? 'undetermined'
+        : 'not_evaluated';
+    final observation = raw?['observation'];
+    final theme = Theme.of(context);
+    const colors = [
+      _reportRed,
+      Color(0xffffbd86),
+      _reportYellow,
+      Color(0xffc9e981),
+      _reportGreen,
+    ];
+    final color = index >= 0
+        ? colors[index]
+        : theme.colorScheme.onSurfaceVariant;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: theme.colorScheme.surfaceContainerLow,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(model.t('condition_title'), style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Text(
+              model.t('condition_$label'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            ExcludeSemantics(
+              child: Row(
+                spacing: 4,
+                children: [
+                  for (var i = 0; i < levels.length; i++)
+                    Expanded(
+                      child: Container(
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: index >= 0 && i <= index
+                              ? color
+                              : color.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (observation is String && observation.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(observation, style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              model.t('condition_caption'),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _ObservationPanel extends StatelessWidget {
   const _ObservationPanel({

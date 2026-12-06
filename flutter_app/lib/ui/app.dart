@@ -68,9 +68,52 @@ class _GuestWelcome extends StatefulWidget {
   State<_GuestWelcome> createState() => _GuestWelcomeState();
 }
 
-class _GuestWelcomeState extends State<_GuestWelcome> {
+class _GuestWelcomeState extends State<_GuestWelcome>
+    with WidgetsBindingObserver {
   static const _seenKey = 'guest_onboarding_seen';
   bool _completed = false;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _recordDay();
+    }
+    if (ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _recordDay();
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _recordDay();
+  }
+
+  Future<void> _recordDay() async {
+    final scope = AppScope.of(context);
+    await scope.model.recordUsageDay();
+    if (!mounted ||
+        !(_completed || scope.model.prefs.getBool(_seenKey) == true))
+      return;
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    await maybeRequestRating(context);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +128,31 @@ class _GuestWelcomeState extends State<_GuestWelcome> {
       },
     );
   }
+}
+
+Future<void> maybeRequestRating(BuildContext context) async {
+  final scope = AppScope.of(context);
+  if (!scope.services.supportsAds || !scope.model.canShowCompletionFeedback)
+    return;
+  await scope.model.markCompletionFeedbackShown();
+  if (!context.mounted) return;
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(scope.model.t('completion_feedback_title')),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(scope.model.t('completion_feedback_not_now')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(scope.model.t('rate_this_app')),
+        ),
+      ],
+    ),
+  );
+  if (open == true) await scope.services.requestReview();
 }
 
 ThemeData appTheme() {

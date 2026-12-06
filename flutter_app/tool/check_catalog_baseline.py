@@ -98,6 +98,152 @@ for original in baseline:
                     raise ValueError(f"brl_200 {step_id}.{field} must be complete for every active locale.")
                 if values.get("en") != expected_english[step_id][field]:
                     raise ValueError(f"brl_200 {step_id}.{field}.en changed unexpectedly.")
+    elif note_id == "mxn_500":
+        curated_fields = {
+            "image_path",
+            "issue_year",
+            "recognition",
+            "review",
+            "security_features",
+            "security_features_texts",
+            "series",
+            "source",
+            "source_url",
+            "summary_text",
+            "summary_texts",
+            "watermark_text",
+            "watermark_texts",
+        }
+        unexpected = set(imported) - set(original) - {"issue_year"}
+        if unexpected:
+            raise ValueError(f"Unexpected mxn_500 fields: {sorted(unexpected)}")
+        for field, value in original.items():
+            if field not in curated_fields and imported.get(field) != value:
+                raise ValueError(f"Pinned field changed unexpectedly: mxn_500.{field}")
+        expected_identity = {
+            "country": "Mexico",
+            "currency": "mxn",
+            "denomination": "500",
+            "note_id": "mxn_500",
+            "series": "Family G (2018)",
+            "issue_year": 2018,
+            "image_path": "res://assets/bills_runtime/mx_500_family_g_front.png",
+            "source_url": "https://www.banxico.org.mx/billetes-y-monedas/billete-500-pesos-familia-g-c.html",
+        }
+        for field, value in expected_identity.items():
+            if imported.get(field) != value:
+                raise ValueError(f"mxn_500 {field} changed unexpectedly.")
+        mxn_500_artwork = {
+            "assets/bills_runtime/mx_500_family_g_front.png": "78cc4c27b98de029c8cad6794f1a49005d6accedecd5b4adb6eaf249628c510f",
+            "assets/bills_runtime/mx_500_family_g_back.png": "d965ad5118e552032f27a048e2075a578c485c2cb8c2ee1256966b1611ff8d0b",
+        }
+        for relative, expected_hash in mxn_500_artwork.items():
+            path = APP / relative
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected_hash:
+                raise ValueError(f"mxn_500 official artwork changed unexpectedly: {relative}")
+        features = imported.get("security_features", [])
+        feature_texts = imported.get("security_features_texts", {})
+        if len(features) != 8 or features != feature_texts.get("en"):
+            raise ValueError("mxn_500 must retain its eight reviewed English features.")
+        if imported.get("summary_texts", {}).get("en") != imported.get("summary_text"):
+            raise ValueError("mxn_500 English summary fields must stay aligned.")
+        if imported.get("watermark_texts", {}).get("en") != imported.get("watermark_text"):
+            raise ValueError("mxn_500 English watermark fields must stay aligned.")
+        if imported.get("recognition", {}).get("text_tokens") != [
+            "BANCO DE MÉXICO",
+            "QUINIENTOS PESOS",
+            "BENITO JUÁREZ",
+            "500",
+        ]:
+            raise ValueError("mxn_500 OCR tokens must match its reviewed front specimen.")
+        if "Authorization has not been obtained" not in imported.get("source", ""):
+            raise ValueError("mxn_500 source must disclose pending image authorization.")
+        locales = set(
+            json.loads((APP / "assets/data/localizations.json").read_text())["supported_locales"]
+        )
+        for field in ("summary_texts", "watermark_texts", "security_features_texts"):
+            values = imported.get(field, {})
+            if set(values) != locales:
+                raise ValueError(f"mxn_500 {field} must cover every active locale.")
+            if field == "security_features_texts":
+                if any(
+                    len(values[locale]) != 8
+                    or any(not isinstance(text, str) or not text.strip() for text in values[locale])
+                    for locale in locales
+                ):
+                    raise ValueError("mxn_500 localized security features must contain eight texts.")
+            elif any(not isinstance(values[locale], str) or not values[locale].strip() for locale in locales):
+                raise ValueError(f"mxn_500 {field} contains an empty locale.")
+        recognition = imported.get("recognition", {})
+        if (
+            recognition.get("front_reference") != imported["image_path"]
+            or recognition.get("denomination_tokens") != ["500"]
+            or not recognition.get("text_tokens")
+        ):
+            raise ValueError("mxn_500 recognition metadata is incomplete.")
+        review = imported.get("review", {})
+        steps = review.get("steps", [])
+        expected_steps = [
+            ("raised_print", "touch", "front", "none", None),
+            ("cotton_paper", "touch", "both", "none", None),
+            ("watermark", "backlight", "front", "white_backlight", None),
+            ("matching_folios", "visual", "front", "none", None),
+            ("dynamic_thread_motion", "tilt", "front", "none", None),
+            ("dynamic_thread_backlight", "backlight", "front", "white_backlight", None),
+            ("multicolor_denomination", "tilt", "front", "none", None),
+            ("linear_backgrounds", "visual", "both", "none", None),
+            ("uv_fluorescence", "uv", "both", "external_uv_lamp", True),
+        ]
+        if review.get("status") != "ready" or len(steps) != len(expected_steps):
+            raise ValueError("mxn_500 must retain its nine reviewed release steps.")
+        if len({step.get("step_id") for step in steps}) != len(expected_steps):
+            raise ValueError("mxn_500 review step IDs must remain unique.")
+        for step, expected in zip(steps, expected_steps):
+            metadata = tuple(step.get(key) for key in ("step_id", "method", "side", "equipment", "optional"))
+            if metadata != expected:
+                raise ValueError(f"mxn_500 review metadata changed unexpectedly: {expected[0]}.")
+            for field in ("title_texts", "instruction_texts", "expected_texts"):
+                values = step.get(field, {})
+                if set(values) != locales or any(
+                    not isinstance(value, str) or not value.strip()
+                    for value in values.values()
+                ):
+                    raise ValueError(f"mxn_500 {step['step_id']}.{field} is incomplete.")
+        # Pin every reviewed locale, feature, OCR token, and release review
+        # string without duplicating the full catalog entry in this script.
+        curated_projection = {
+            "identity": {field: imported.get(field) for field in expected_identity},
+            "source": imported.get("source"),
+            "summary": {
+                "legacy": imported.get("summary_text"),
+                "localized": imported["summary_texts"],
+            },
+            "watermark": {
+                "legacy": imported.get("watermark_text"),
+                "localized": imported["watermark_texts"],
+            },
+            "security_features": {
+                "legacy": features,
+                "localized": feature_texts,
+            },
+            "recognition": imported["recognition"],
+            "review": {"status": review["status"], "steps": []},
+        }
+        for step in steps:
+            step_projection = {
+                field: step.get(field)
+                for field in ("step_id", "method", "side", "equipment", "optional")
+            }
+            step_projection["texts"] = {
+                field: step[field]
+                for field in ("title_texts", "instruction_texts", "expected_texts")
+            }
+            curated_projection["review"]["steps"].append(step_projection)
+        curated_hash = hashlib.sha256(
+            json.dumps(curated_projection, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest()
+        if curated_hash != "eeed30e87f50054ba90cf31956be04dc1af705d8837569f1f6b679e48b602583":
+            raise ValueError("mxn_500 reviewed catalog content fingerprint changed.")
     elif imported != original:
         raise ValueError(f"Pinned note changed unexpectedly: {note_id}")
 

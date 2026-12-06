@@ -1004,7 +1004,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     if (answers.length != steps.length) return;
     setState(() => finishing = true);
-    final interstitial = await scope.model.recordReview(
+    await scope.model.recordReview(
       widget.note.id,
       startedAt,
       !widget.note.hasSpecificReview,
@@ -1015,11 +1015,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => ResultScreen(
-          note: widget.note,
-          answers: Map.of(answers),
-          interstitial: interstitial,
-        ),
+        builder: (_) =>
+            ResultScreen(note: widget.note, answers: Map.of(answers)),
       ),
     );
   }
@@ -1107,15 +1104,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
 }
 
 class ResultScreen extends StatefulWidget {
-  const ResultScreen({
-    super.key,
-    required this.note,
-    required this.answers,
-    required this.interstitial,
-  });
+  const ResultScreen({super.key, required this.note, required this.answers});
   final Banknote note;
   final Map<String, String> answers;
-  final bool interstitial;
   @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
@@ -1133,32 +1124,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> afterCompletion() async {
     if (!mounted) return;
-    final scope = AppScope.of(context);
-    if (widget.interstitial) {
-      await scope.services.showReviewInterstitial();
-      return;
-    }
-    if (!scope.model.canShowCompletionFeedback) return;
-    await scope.model.markCompletionFeedbackShown();
-    if (!mounted) return;
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(scope.model.t('completion_feedback_title')),
-        content: Text(scope.model.t('completion_feedback_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(scope.model.t('completion_feedback_not_now')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(scope.model.t('completion_feedback_open_play')),
-          ),
-        ],
-      ),
-    );
-    if (open == true) await scope.services.openStore();
+    await maybeRequestRating(context);
   }
 
   @override
@@ -1550,7 +1516,7 @@ class SettingsScreen extends StatelessWidget {
             SectionLabel(m.t('about_title')),
             Text(m.t('about_body')),
             const SizedBox(height: 12),
-            Text(formatText(m.t('about_version_label'), ['2.128'])),
+            Text(formatText(m.t('about_version_label'), ['2.129'])),
           ],
         );
       },
